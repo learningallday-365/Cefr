@@ -1,0 +1,3126 @@
+```html
+<!DOCTYPE html>
+<html lang="vi">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no" />
+  <title>Phản Xạ CEFR 5000</title>
+  <script src="https://cdn.tailwindcss.com"></script>
+  <link rel="preconnect" href="https://fonts.googleapis.com">
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+  <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700;800&display=swap" rel="stylesheet">
+  <style>
+    :root {
+      --dead-zone: 44px;
+      --bg-paper: #F7F5EE;
+      --card-bg: #FFFFFF;
+      --brand-green: #1E6B52;
+      --brand-deep: #164E3D;
+      --brand-mint: #E6F4EE;
+      --brand-amber: #D97706;
+      --text-ink: #1E293B;
+      --border-soft: #E5E0D5;
+    }
+
+    * {
+      box-sizing: border-box;
+      -webkit-tap-highlight-color: transparent;
+    }
+
+    html, body {
+      margin: 0;
+      padding: 0;
+      font-family: 'Inter', -apple-system, BlinkMacSystemFont, sans-serif;
+      background-color: var(--bg-paper);
+      background-image: radial-gradient(#E5E0D5 1px, transparent 1px);
+      background-size: 18px 18px;
+      color: var(--text-ink);
+      overflow-x: hidden;
+      min-height: 100vh;
+    }
+
+    /* Thanh bảng điểm cố định 44px bên mép trái — chỉ hiển thị, tuyệt đối không tương tác */
+    #left-scoreboard {
+      position: fixed;
+      left: 0;
+      top: 0;
+      bottom: 0;
+      width: 44px;
+      z-index: 1000;
+      pointer-events: none;
+      user-select: none;
+      background: linear-gradient(180deg, #164E3D 0%, #1E6B52 55%, #144335 100%);
+      border-right: 1px solid rgba(255, 255, 255, 0.16);
+      box-shadow: 2px 0 10px rgba(22, 78, 61, 0.2);
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      justify-content: space-between;
+      padding: 10px 2px 12px 2px;
+    }
+
+    /* Toàn bộ vùng tương tác nằm hoàn toàn bên phải 44px */
+    #app-shell {
+      margin-left: 44px;
+      width: calc(100% - 44px);
+      min-height: 100vh;
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+    }
+
+    .app-container {
+      width: 100%;
+      max-width: 520px;
+      padding: 0 10px 36px 10px;
+    }
+
+    /* Lớp phủ hộp thoại tránh tuyệt đối vùng liệt 44px bên trái */
+    .safe-overlay {
+      position: fixed;
+      top: 0;
+      bottom: 0;
+      left: 44px;
+      right: 0;
+      z-index: 900;
+      background: rgba(30, 41, 59, 0.55);
+      backdrop-filter: blur(4px);
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      padding: 8px;
+      animation: fadeIn 0.14s ease-out;
+    }
+
+    /* Thông báo nổi tránh tuyệt đối 44px bên trái */
+    #toast-wrap {
+      position: fixed;
+      bottom: 16px;
+      left: 44px;
+      right: 0;
+      z-index: 950;
+      pointer-events: none;
+      display: flex;
+      justify-content: center;
+      padding: 0 12px;
+    }
+
+    @keyframes fadeIn {
+      from { opacity: 0; }
+      to { opacity: 1; }
+    }
+
+    @keyframes slideUp {
+      from { opacity: 0; transform: translateY(10px) scale(0.98); }
+      to { opacity: 1; transform: translateY(0) scale(1); }
+    }
+
+    .modal-card {
+      width: 100%;
+      max-width: 480px;
+      max-height: 92vh;
+      background: #FFFFFF;
+      border-radius: 20px;
+      box-shadow: 0 18px 40px rgba(30, 41, 59, 0.24);
+      display: flex;
+      flex-direction: column;
+      overflow: hidden;
+      animation: slideUp 0.18s cubic-bezier(0.16, 1, 0.3, 1);
+    }
+
+    .path-node-btn {
+      transition: transform 0.12s ease, box-shadow 0.12s ease;
+    }
+    .path-node-btn:active {
+      transform: scale(0.97);
+    }
+
+    .custom-scroll::-webkit-scrollbar { width: 4px; height: 4px; }
+    .custom-scroll::-webkit-scrollbar-thumb { background: #CBD5E1; border-radius: 99px; }
+
+    @keyframes scorePop {
+      0% { transform: scale(1); }
+      45% { transform: scale(1.22); }
+      100% { transform: scale(1); }
+    }
+    .score-pop { animation: scorePop 0.28s ease; }
+  </style>
+</head>
+<body>
+
+  <!-- THANH BẢNG ĐIỂM CỐ ĐỊNH 44PX BÊN MÉP TRÁI (KHÔNG TƯƠNG TÁC) -->
+  <aside id="left-scoreboard" aria-label="Bảng điểm học tập">
+    <div class="flex flex-col items-center gap-0.5">
+      <div id="sb-cefr" class="w-8 h-8 rounded-xl bg-[#D97706] text-white border border-amber-300/60 flex items-center justify-center font-extrabold text-xs shadow-sm">
+        A1
+      </div>
+      <span class="text-[8px] font-bold tracking-wider text-emerald-100 uppercase">Cấp</span>
+    </div>
+
+    <div class="flex flex-col items-center gap-2.5 w-full">
+      <div id="sb-vocab-box" class="flex flex-col items-center">
+        <div class="w-6 h-6 rounded-lg bg-white/15 flex items-center justify-center text-emerald-100 mb-0.5">
+          <svg class="w-3.5 h-3.5" fill="none" stroke="currentColor" stroke-width="2.2" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" d="M12 6.253v13m0-13C10.832 5.477 9.246 5 7.5 5S4.168 5.477 3 6.253v13C4.168 18.477 5.754 18 7.5 18s3.332.477 4.5 1.253m0-13C13.168 5.477 14.754 5 16.5 5c1.747 0 3.332.477 4.5 1.253v13C19.832 18.477 18.247 18 16.5 18c-1.746 0-3.332.477-4.5 1.253"/></svg>
+        </div>
+        <span id="sb-vocab" class="text-[9px] font-extrabold text-white leading-none">195/5k</span>
+        <span class="text-[7px] text-emerald-100/80 mt-0.5">Từ</span>
+      </div>
+
+      <div id="sb-xp-box" class="flex flex-col items-center">
+        <div class="w-6 h-6 rounded-lg bg-amber-400/20 flex items-center justify-center text-amber-300 mb-0.5">
+          <svg class="w-3.5 h-3.5 fill-current" viewBox="0 0 24 24"><path d="M12 2l3.09 6.26L22 9.27l-5 4.87 1.18 6.88L12 17.77l-6.18 3.25L7 14.14 2 9.27l6.91-1.01L12 2z"/></svg>
+        </div>
+        <span id="sb-xp" class="text-[10px] font-extrabold text-amber-300 leading-none">0</span>
+        <span class="text-[7px] text-emerald-100/80 mt-0.5">XP</span>
+      </div>
+
+      <div id="sb-streak-box" class="flex flex-col items-center">
+        <div class="w-6 h-6 rounded-lg bg-orange-400/20 flex items-center justify-center text-orange-300 mb-0.5">
+          <svg class="w-3.5 h-3.5 fill-current" viewBox="0 0 24 24"><path d="M13.5.67s.74 2.65.74 4.8c0 2.06-1.35 3.73-3.41 3.73-2.07 0-3.63-1.67-3.63-3.73l.03-.36C5.21 7.51 4 10.62 4 14c0 4.42 3.58 8 8 8s8-3.58 8-8C20 8.61 17.41 3.8 13.5.67z"/></svg>
+        </div>
+        <span id="sb-streak" class="text-[10px] font-extrabold text-orange-200 leading-none">0</span>
+        <span class="text-[7px] text-emerald-100/80 mt-0.5">Chuỗi</span>
+      </div>
+
+      <div id="sb-done-box" class="flex flex-col items-center">
+        <div class="w-6 h-6 rounded-lg bg-emerald-300/20 flex items-center justify-center text-emerald-200 mb-0.5">
+          <svg class="w-3.5 h-3.5" fill="none" stroke="currentColor" stroke-width="3" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" d="M5 13l4 4L19 7"/></svg>
+        </div>
+        <span id="sb-done" class="text-[10px] font-extrabold text-white leading-none">0</span>
+        <span class="text-[7px] text-emerald-100/80 mt-0.5">Đã học</span>
+      </div>
+
+      <div id="sb-acc-box" class="flex flex-col items-center">
+        <div class="w-6 h-6 rounded-lg bg-white/15 flex items-center justify-center text-emerald-100 mb-0.5">
+          <svg class="w-3.5 h-3.5" fill="none" stroke="currentColor" stroke-width="2.2" viewBox="0 0 24 24"><circle cx="12" cy="12" r="9"/><circle cx="12" cy="12" r="4"/><circle cx="12" cy="12" r="1" fill="currentColor"/></svg>
+        </div>
+        <span id="sb-acc" class="text-[9px] font-extrabold text-emerald-100 leading-none">0%</span>
+        <span class="text-[7px] text-emerald-100/80 mt-0.5">Đúng</span>
+      </div>
+    </div>
+
+    <div class="w-1.5 h-1.5 rounded-full bg-amber-400/80"></div>
+  </aside>
+
+  <!-- VÙNG TƯƠNG TÁC CHÍNH BÊN PHẢI 44PX -->
+  <div id="app-shell">
+    <header class="sticky top-0 z-40 w-full bg-[#F7F5EE]/95 backdrop-blur-md border-b border-[#E5E0D5] flex justify-center">
+      <div class="w-full max-w-[520px] px-2.5 pt-2 pb-2">
+        <!-- Hàng 1: Tiêu đề + Bộ đếm 5.000 từ + Nút Nạp từ -->
+        <div class="flex items-center justify-between gap-2 mb-2">
+          <div class="min-w-0 flex items-center gap-1.5">
+            <h1 class="text-[13px] font-extrabold text-[#1E293B] truncate">Phản Xạ CEFR 5000</h1>
+            <span id="hdr-total-badge" class="px-1.5 py-0.5 rounded-lg bg-[#E6F4EE] text-[#1E6B52] text-[10px] font-extrabold shrink-0">195 / 5.000 từ</span>
+          </div>
+          <button onclick="openImportModal('import')" class="px-2.5 py-1.5 rounded-xl bg-[#1E6B52] text-white text-[11px] font-bold shadow-sm shrink-0 active:scale-95 transition-transform">
+            + Nạp từ
+          </button>
+        </div>
+
+        <!-- Hàng 2: Thanh chọn 6 cấp độ A1–C2 mở khóa toàn bộ -->
+        <div class="grid grid-cols-6 gap-1 mb-2" id="level-bar">
+          <!-- Render động -->
+        </div>
+
+        <!-- Hàng 3: 3 Tab kỹ năng + Đổi chiều Anh-Việt / Việt-Anh -->
+        <div class="flex items-center gap-1.5">
+          <nav class="grid grid-cols-3 gap-1 bg-white p-0.5 rounded-xl border border-[#E5E0D5] shadow-sm flex-1">
+            <button id="tab-vocab" onclick="switchTab('vocab')" class="py-1.5 px-1 rounded-lg text-[10px] font-bold transition-all">Từ vựng</button>
+            <button id="tab-comm" onclick="switchTab('comm')" class="py-1.5 px-1 rounded-lg text-[10px] font-bold transition-all">Giao tiếp</button>
+            <button id="tab-grammar" onclick="switchTab('grammar')" class="py-1.5 px-1 rounded-lg text-[10px] font-bold transition-all">Ngữ pháp</button>
+          </nav>
+
+          <button id="dir-toggle-btn" onclick="toggleDirection()" class="px-2 py-1.5 rounded-xl bg-[#EBE7DA] border border-[#DFDACB] text-[10px] font-extrabold text-[#1E6B52] shrink-0 active:scale-95 transition-transform" title="Đổi chiều phản xạ">
+            Anh → Việt
+          </button>
+        </div>
+      </div>
+    </header>
+
+    <main class="app-container pt-2.5">
+      <div id="main-content"></div>
+    </main>
+  </div>
+
+  <!-- Khung hộp thoại & Thông báo nổi -->
+  <div id="modal-root" class="hidden"></div>
+  <div id="toast-wrap" class="hidden"></div>
+
+  <script>
+    /* =========================================================================
+       CẤU HÌNH MỤC TIÊU 5.000 TỪ VỰNG CEFR A1–C2
+       ========================================================================= */
+    const LEVELS = ['A1', 'A2', 'B1', 'B2', 'C1', 'C2'];
+    const TARGET_COUNTS = { A1: 900, A2: 850, B1: 850, B2: 1100, C1: 900, C2: 400 };
+    const TOTAL_TARGET = 5000;
+    const WORDS_PER_DAY = 15;
+
+    /* =========================================================================
+       1. TỪ VỰNG HẠT GIỐNG CHUẨN CEFR (195 TỪ THẬT — GIỌNG MỸ)
+       Định dạng: word|ipa|pos|meaning|example
+       A1: 45 từ | A2: 30 từ | B1: 30 từ | B2: 30 từ | C1: 30 từ | C2: 30 từ
+       ========================================================================= */
+    const SEED_VOCAB_RAW = {
+      A1: `hello|/həˈloʊ/|interj|xin chào|Hello, how are you doing today?
+goodbye|/ˌɡʊdˈbaɪ/|interj|tạm biệt|Goodbye, see you tomorrow morning!
+please|/pliːz/|adv|làm ơn, vui lòng|Please sit down and have some tea.
+thank|/θæŋk/|v|cảm ơn|Thank you very much for your help.
+sorry|/ˈsɑːr.i/|adj|xin lỗi, lấy làm tiếc|I am sorry for arriving late.
+family|/ˈfæm.əl.i/|n|gia đình|My family eats dinner together every night.
+friend|/frend/|n|người bạn|He is my best friend from school.
+morning|/ˈmɔːr.nɪŋ/|n|buổi sáng|I go for a walk every morning.
+today|/təˈdeɪ/|adv|hôm nay|The weather is sunny and cool today.
+tomorrow|/təˈmɑːr.oʊ/|adv|ngày mai|We have a meeting tomorrow morning.
+house|/haʊs/|n|ngôi nhà|They live in a small house near the river.
+room|/ruːm/|n|căn phòng|This room is bright and very clean.
+water|/ˈwɔː.tər/|n|nước uống|Drink plenty of clean water daily.
+coffee|/ˈkɑː.fi/|n|cà phê|He drinks iced coffee every morning.
+bread|/bred/|n|bánh mì|I buy warm bread from the bakery.
+rice|/raɪs/|n|cơm, gạo|We eat rice for lunch every day.
+apple|/ˈæp.əl/|n|quả táo|An apple is a healthy afternoon snack.
+breakfast|/ˈbrek.fəst/|n|bữa sáng|Never skip breakfast before school.
+shirt|/ʃɜːrt/|n|áo sơ mi|He is wearing a clean white shirt.
+shoes|/ʃuːz/|n|đôi giày|Please take off your shoes at the door.
+teacher|/ˈtiː.tʃər/|n|giáo viên|Our English teacher is very patient.
+student|/ˈstuː.dənt/|n|học sinh, sinh viên|She is a university student in Hanoi.
+school|/skuːl/|n|trường học|The children walk to school together.
+book|/bʊk/|n|quyển sách|I am reading a simple English book.
+city|/ˈsɪt.i/|n|thành phố|Ho Chi Minh City is lively and modern.
+street|/striːt/|n|đường phố|There are many cafes on this street.
+market|/ˈmɑːr.kɪt/|n|chợ|My mom buys fresh fruit at the market.
+park|/pɑːrk/|n|công viên|People jog in the park every morning.
+bus|/bʌs/|n|xe buýt|I take bus number ten to work.
+train|/treɪn/|n|tàu hỏa|The night train to Hue is comfortable.
+weather|/ˈweð.ər/|n|thời tiết|What is the weather like today?
+rain|/reɪn/|n|cơn mưa|Bring an umbrella in case of rain.
+happy|/ˈhæp.i/|adj|vui vẻ, hạnh phúc|I feel happy when I learn something new.
+tired|/ˈtaɪərd/|adj|mệt mỏi|You look tired, you should rest now.
+doctor|/ˈdɑːk.tər/|n|bác sĩ|Go see a doctor if you have a fever.
+work|/wɜːrk/|v|làm việc|I work from Monday to Friday.
+study|/ˈstʌd.i/|v|học tập|I study English for twenty minutes daily.
+speak|/spiːk/|v|nói (ngôn ngữ)|Practice speaking English every day.
+listen|/ˈlɪs.ən/|v|lắng nghe|Listen carefully to the voice and repeat.
+buy|/baɪ/|v|mua|I need to buy milk and fresh bread.
+help|/help/|v|giúp đỡ|Can I help you carry that heavy bag?
+easy|/ˈiː.zi/|adj|dễ dàng|This grammar rule is easy to remember.
+cheap|/tʃiːp/|adj|rẻ|Fresh fruit is cheap at this market.
+near|/nɪr/|prep|gần|Is there a pharmacy near here?
+always|/ˈɔːl.weɪz/|adv|luôn luôn|She always wakes up early on weekdays.`,
+
+      A2: `confident|/ˈkɑːn.fə.dənt/|adj|tự tin|She feels confident during her presentation.
+patient|/ˈpeɪ.ʃənt/|adj|kiên nhẫn|Good teachers are always patient with learners.
+honest|/ˈɑː.nɪst/|adj|trung thực|Thank you for giving me an honest opinion.
+polite|/pəˈlaɪt/|adj|lịch sự|It is polite to say thank you clearly.
+nervous|/ˈnɜːr.vəs/|adj|lo lắng, hồi hộp|He felt nervous before the job interview.
+furniture|/ˈfɜːr.nɪ.tʃər/|n|đồ nội thất|We bought modern furniture for the living room.
+neighbor|/ˈneɪ.bər/|n|hàng xóm|Our next-door neighbor is kind and helpful.
+routine|/ruːˈtiːn/|n|thói quen hằng ngày|A healthy morning routine gives you energy.
+colleague|/ˈkɑː.liːɡ/|n|đồng nghiệp|My colleagues are friendly and supportive.
+schedule|/ˈskedʒ.uːl/|n|lịch trình|I have a busy schedule this Thursday.
+deadline|/ˈded.laɪn/|n|hạn chót|We finished the report before the deadline.
+interview|/ˈɪn.tər.vjuː/|n|buổi phỏng vấn|She prepared carefully for the job interview.
+experience|/ɪkˈspɪr.i.əns/|n|kinh nghiệm|He has three years of teaching experience.
+discount|/ˈdɪs.kaʊnt/|n|giảm giá|There is a twenty percent discount today.
+receipt|/rɪˈsiːt/|n|biên lai, hóa đơn|Keep the receipt in case you need a return.
+recipe|/ˈres.ə.pi/|n|công thức nấu ăn|Can you share your grandmother's soup recipe?
+ingredient|/ɪnˈɡriː.di.ənt/|n|nguyên liệu|Fresh ingredients make simple dishes delicious.
+symptom|/ˈsɪmp.təm/|n|triệu chứng|Tell the doctor all of your symptoms.
+pharmacy|/ˈfɑːr.mə.si/|n|hiệu thuốc|There is a twenty-four-hour pharmacy nearby.
+passport|/ˈpæs.pɔːrt/|n|hộ chiếu|Check that your passport is still valid.
+luggage|/ˈlʌɡ.ɪdʒ/|n|hành lý|Never leave your luggage unattended at the gate.
+reservation|/ˌrez.ərˈveɪ.ʃən/|n|đặt chỗ trước|I have a hotel reservation under my name.
+traffic|/ˈtræf.ɪk/|n|giao thông|Heavy traffic is common at five PM.
+environment|/ɪnˈvaɪ.rən.mənt/|n|môi trường|Everyone can help protect the environment.
+forecast|/ˈfɔːr.kæst/|n|dự báo thời tiết|Check the weather forecast before hiking.
+password|/ˈpæs.wɜːrd/|n|mật khẩu|Use a strong password for your account.
+decide|/dɪˈsaɪd/|v|quyết định|We decided to stay one more day.
+improve|/ɪmˈpruːv/|v|cải thiện, tiến bộ|Daily practice will improve your speaking.
+suggest|/səˈdʒest/|v|đề xuất, gợi ý|I suggest taking the early morning train.
+especially|/ɪˈspeʃ.əl.i/|adv|đặc biệt là|I love tropical fruit, especially ripe mangoes.`,
+
+      B1: `candidate|/ˈkæn.dɪ.deɪt/|n|ứng viên|Three qualified candidates applied for the role.
+promotion|/prəˈmoʊ.ʃən/|n|sự thăng chức|She earned a promotion after two successful years.
+responsibility|/rɪˌspɑːn.səˈbɪl.ə.t̬i/|n|trách nhiệm|Managing the team is a big responsibility.
+budget|/ˈbʌdʒ.ɪt/|n|ngân sách|We created a monthly budget to track spending.
+invest|/ɪnˈvest/|v|đầu tư|She plans to invest part of her savings.
+sustainable|/səˈsteɪ.nə.bəl/|adj|bền vững|We need sustainable ways to produce clean power.
+renewable|/rɪˈnuː.ə.bəl/|adj|có thể tái tạo|Solar and wind are renewable energy sources.
+nutrition|/nuːˈtrɪʃ.ən/|n|dinh dưỡng|Good nutrition strengthens your daily energy.
+scholarship|/ˈskɑː.lər.ʃɪp/|n|học bổng|He won a full scholarship to study abroad.
+discipline|/ˈdɪs.ə.plɪn/|n|tính kỷ luật|Self-study requires patience and daily discipline.
+itinerary|/aɪˈtɪn.ə.rer.i/|n|lịch trình chuyến đi|We planned a flexible five-day itinerary.
+destination|/ˌdes.təˈneɪ.ʃən/|n|điểm đến|Hoi An is a charming cultural destination.
+volunteer|/ˌvɑː.lənˈtɪr/|n|tình nguyện viên|Local volunteers helped clean up the beach.
+reliable|/rɪˈlaɪ.ə.bəl/|adj|đáng tin cậy|Rely on reliable websites for health advice.
+evidence|/ˈev.ə.dəns/|n|bằng chứng|The detective gathered clear physical evidence.
+anxious|/ˈæŋk.ʃəs/|adj|lo âu, bồn chồn|It is normal to feel anxious before a speech.
+relieved|/rɪˈliːvd/|adj|nhẹ nhõm|She felt deeply relieved after passing the exam.
+compromise|/ˈkɑːm.prə.maɪz/|n|sự thỏa hiệp|Both sides reached a fair compromise.
+negotiate|/nəˈɡoʊ.ʃi.eɪt/|v|đàm phán, thương lượng|They will negotiate the delivery terms tomorrow.
+commute|/kəˈmjuːt/|v|đi làm hằng ngày|She commutes forty minutes to the city center.
+experiment|/ɪkˈsper.ə.mənt/|n|thí nghiệm|Students conducted a safe chemistry experiment.
+solution|/səˈluː.ʃən/|n|giải pháp|Let us brainstorm a practical solution together.
+priority|/praɪˈɔːr.ə.t̬i/|n|sự ưu tiên|Completing the client report is our top priority.
+strategy|/ˈstræt̬.ə.dʒi/|n|chiến lược|Spaced repetition is a smart learning strategy.
+achieve|/əˈtʃiːv/|v|đạt được|Consistent effort helps you achieve big goals.
+encourage|/ɪnˈkɜːr.ɪdʒ/|v|khuyến khích|Good mentors always encourage independent thinking.
+appreciate|/əˈpriː.ʃi.eɪt/|v|trân trọng, cảm kích|I truly appreciate your thoughtful feedback.
+essential|/ɪˈsen.ʃəl/|adj|thiết yếu, cốt lõi|Clean drinking water is essential for life.
+flexible|/ˈflek.sə.bəl/|adj|linh hoạt|Flexible working hours help parents a lot.
+gradually|/ˈɡrædʒ.u.ə.li/|adv|dần dần, từng bước|My listening skills improved gradually over months.`,
+
+      B2: `collaborate|/kəˈlæb.ə.reɪt/|v|cộng tác, hợp tác|Teams collaborate closely across three time zones.
+implement|/ˈɪm.plə.ment/|v|triển khai, thực hiện|We will implement the new workflow next Monday.
+allocate|/ˈæl.ə.keɪt/|v|phân bổ (nguồn lực)|Managers allocate extra funds to staff training.
+benchmark|/ˈbentʃ.mɑːrk/|n|chuẩn mực so sánh|This study sets a high benchmark for quality.
+consensus|/kənˈsen.səs/|n|sự đồng thuận|The committee reached a clear consensus quickly.
+delegate|/ˈdel.ə.ɡeɪt/|v|ủy quyền, giao việc|Effective leaders know how to delegate tasks.
+feasible|/ˈfiː.zə.bəl/|adj|khả thi|The proposed timeline seems realistic and feasible.
+incentive|/ɪnˈsen.t̬ɪv/|n|động lực, khuyến khích|Flexible hours are a strong incentive for talent.
+initiative|/ɪˈnɪʃ.ə.t̬ɪv/|n|sáng kiến, sự chủ động|She took the initiative to redesign the guide.
+leverage|/ˈlev.ər.ɪdʒ/|v|tận dụng tối đa|We can leverage local networks to expand faster.
+milestone|/ˈmaɪl.stoʊn/|n|cột mốc quan trọng|Reaching one thousand learners is a huge milestone.
+objective|/əbˈdʒek.tɪv/|n|mục tiêu, khách quan|Keep the review fair, clear, and objective.
+perspective|/pərˈspek.tɪv/|n|góc nhìn, quan điểm|Traveling broadens your cultural perspective.
+proficient|/prəˈfɪʃ.ənt/|adj|thành thạo|He became proficient in business English quickly.
+resilient|/rɪˈzɪl.jənt/|adj|kiên cường, bền bỉ|Small businesses proved remarkably resilient.
+revenue|/ˈrev.ə.nuː/|n|doanh thu|Online sales boosted annual revenue by twenty percent.
+scale|/skeɪl/|v|mở rộng quy mô|The startup plans to scale across Southeast Asia.
+stakeholder|/ˈsteɪkˌhoʊl.dər/|n|bên liên quan|Every stakeholder reviewed the final proposal.
+streamline|/ˈstriːm.laɪn/|v|tinh gọn, tối ưu hóa|Digital forms streamline the check-in process.
+transparent|/trænˈsper.ənt/|adj|minh bạch, rõ ràng|Transparent pricing builds lasting customer trust.
+ambiguous|/æmˈbɪɡ.ju.əs/|adj|mơ hồ, đa nghĩa|Avoid ambiguous wording in legal agreements.
+compelling|/kəmˈpel.ɪŋ/|adj|thuyết phục, lôi cuốn|She presented compelling data to support her view.
+comprehensive|/ˌkɑːm.prəˈhen.sɪv/|adj|toàn diện, đầy đủ|The guide offers a comprehensive grammar overview.
+crucial|/ˈkruː.ʃəl/|adj|cực kỳ quan trọng|Clear pronunciation is crucial for spoken fluency.
+inevitable|/ˌɪnˈev.ə.t̬ə.bəl/|adj|không thể tránh khỏi|Some minor delays are inevitable during peak season.
+mitigate|/ˈmɪt̬.ə.ɡeɪt/|v|giảm thiểu (rủi ro)|Early planning helps mitigate unexpected costs.
+predominantly|/prɪˈdɑːm.ə.nənt.li/|adv|chủ yếu là|The neighborhood is predominantly residential.
+reluctant|/rɪˈlʌk.tənt/|adj|miễn cưỡng, do dự|He was reluctant to change his daily routine.
+substantial|/səbˈstæn.ʃəl/|adj|đáng kể, lớn lao|Daily review leads to substantial progress.
+versatile|/ˈvɜːr.sə.t̬əl/|adj|đa năng, linh hoạt|Rice is a remarkably versatile kitchen staple.`,
+
+      C1: `articulate|/ɑːrˈtɪk.jə.lət/|adj|diễn đạt rõ ràng, lưu loát|She is an articulate speaker on public policy.
+catalyst|/ˈkæt̬.əl.ɪst/|n|chất xúc tác|The workshop acted as a catalyst for reform.
+coherent|/koʊˈhɪr.ənt/|adj|mạch lạc, chặt chẽ|Present a coherent argument with clear examples.
+corroborate|/kəˈrɑː.bə.reɪt/|v|chứng thực, củng cố|Two independent studies corroborate these findings.
+discrepancy|/dɪˈskrep.ən.si/|n|sự sai lệch, chênh lệch|Auditors noticed a small discrepancy in the ledger.
+eloquent|/ˈel.ə.kwənt/|adj|hùng biện, truyền cảm|He delivered an eloquent farewell speech.
+empirical|/ɪmˈpɪr.ɪ.kəl/|adj|dựa trên thực nghiệm|Their conclusions rest on solid empirical data.
+exacerbate|/ɪɡˈzæs.ər.beɪt/|v|làm trầm trọng thêm|Heavy rain may exacerbate traffic congestion.
+fluctuate|/ˈflʌk.tʃu.eɪt/|v|dao động, biến động|Seasonal flight prices fluctuate throughout the year.
+formidable|/ˈfɔːr.mɪ.də.bəl/|adj|đáng gờm, ấn tượng|She overcame a formidable set of obstacles.
+impartial|/ɪmˈpɑːr.ʃəl/|adj|công tâm, không thiên vị|Journalists strive to provide impartial reporting.
+inherent|/ɪnˈher.ənt/|adj|vốn có, cố hữu|Every investment carries an inherent level of risk.
+intricate|/ˈɪn.trə.kət/|adj|tinh xảo, phức tạp|Artisans carved intricate patterns into the wood.
+meticulous|/məˈtɪk.jə.ləs/|adj|tỉ mỉ, kỹ lưỡng|Meticulous preparation prevents last-minute errors.
+nuance|/ˈnuː.ɑːns/|n|sắc thái tinh tế|Translating humor requires sensitivity to nuance.
+paradigm|/ˈper.ə.daɪm/|n|hệ hình, mô hình chuẩn|Remote work created a new workplace paradigm.
+pragmatic|/præɡˈmæt̬.ɪk/|adj|thực tế, thực dụng|We adopted a pragmatic approach to the budget.
+precedent|/ˈpres.ə.dənt/|n|tiền lệ|The court ruling set an important legal precedent.
+proliferate|/prəˈlɪf.ə.reɪt/|v|gia tăng nhanh chóng|Specialty coffee shops have proliferated downtown.
+ramification|/ˌræm.ə.fəˈkeɪ.ʃən/|n|hệ lụy, tác động sâu xa|Consider the long-term ramifications of the policy.
+scrutinize|/ˈskruː.t̬ən.aɪz/|v|xem xét kỹ lưỡng|Reviewers scrutinize every figure before publishing.
+stringent|/ˈstrɪn.dʒənt/|adj|nghiêm ngặt, khắt khe|Airlines enforce stringent safety inspections.
+tangible|/ˈtæn.dʒə.bəl/|adj|hữu hình, rõ rệt|The program delivered tangible gains in literacy.
+ubiquitous|/juːˈbɪk.wə.t̬əs/|adj|phổ biến khắp nơi|Smartphones have become ubiquitous in daily life.
+unprecedented|/ʌnˈpres.ə.den.t̬ɪd/|adj|chưa từng có tiền lệ|The region saw unprecedented growth in tourism.
+viability|/ˌvaɪ.əˈbɪl.ə.t̬i/|n|tính khả thi lâu dài|Analysts assessed the financial viability of rail.
+alleviate|/əˈliː.vi.eɪt/|v|làm dịu bớt, giảm nhẹ|Green parks help alleviate urban heat waves.
+bolster|/ˈboʊl.stər/|v|củng cố, tăng cường|Clear visuals bolster the impact of a report.
+conducive|/kənˈduː.sɪv/|adj|có lợi cho, tạo điều kiện|A quiet room is conducive to deep concentration.
+disseminate|/dɪˈsem.ə.neɪt/|v|phổ biến, truyền bá|Universities disseminate research through journals.`,
+
+      C2: `acumen|/ˈæk.jə.mən/|n|sự nhạy bén, sắc sảo|Her financial acumen guided the firm through crisis.
+ameliorate|/əˈmiːl.jə.reɪt/|v|cải thiện (tình trạng xấu)|Targeted grants helped ameliorate rural poverty.
+anachronism|/əˈnæk.rə.nɪ.zəm/|n|điều lỗi thời|Paper ledgers now feel like a quaint anachronism.
+bellwether|/ˈbelˌweð.ər/|n|chỉ báo dẫn đầu xu hướng|Consumer spending serves as an economic bellwether.
+circumspect|/ˈsɜːr.kəm.spekt/|adj|thận trọng, dè dặt|Diplomats remain circumspect during sensitive talks.
+cogent|/ˈkoʊ.dʒənt/|adj|chặt chẽ, đầy thuyết phục|She offered a cogent critique of the proposal.
+conundrum|/kəˈnʌn.drəm/|n|bài toán hóc búa|Balancing speed with accuracy is a classic conundrum.
+dichotomy|/daɪˈkɑː.t̬ə.mi/|n|sự phân đôi đối lập|The essay questions the dichotomy of work and play.
+ephemeral|/ɪˈfem.ər.əl/|adj|phù du, ngắn ngủi|Viral online trends are notoriously ephemeral.
+equanimity|/ˌek.wəˈnɪm.ə.t̬i/|n|sự điềm tĩnh, bình thản|He faced unexpected criticism with calm equanimity.
+esoteric|/ˌes.əˈter.ɪk/|adj|bí truyền, khó hiểu|Avoid esoteric jargon when writing for the public.
+fastidious|/fæsˈtɪd.i.əs/|adj|cầu toàn, kỹ tính|A fastidious editor checks every single comma.
+harbinger|/ˈhɑːr.bɪn.dʒər/|n|điềm báo trước|Early blossoms are a welcome harbinger of spring.
+idiosyncrasy|/ˌɪd.i.əˈsɪŋ.krə.si/|n|nét đặc thù riêng biệt|Every dialect has its own charming idiosyncrasies.
+inextricable|/ˌɪn.ɪkˈstrɪk.ə.bəl/|adj|gắn chặt không thể tách rời|Language and culture are inextricably linked.
+magnanimous|/mæɡˈnæn.ə.məs/|adj|độ lượng, hào hiệp|She was magnanimous in praising her rival's work.
+myriad|/ˈmɪr.i.əd/|n|vô số, muôn vàn|Travelers face a myriad of local culinary choices.
+obfuscate|/ˈɑːb.fʌs.keɪt/|v|làm rối rắm, che mờ|Dense wording should never obfuscate simple facts.
+ostensible|/ɑːˈsten.sə.bəl/|adj|bề ngoài, có vẻ như|The ostensible reason for the visit was a lecture.
+panacea|/ˌpæn.əˈsiː.ə/|n|phương thuốc vạn năng|Technology is a useful tool, not a panacea.
+parsimonious|/ˌpɑːr.səˈmoʊ.ni.əs/|adj|tằn tiện, dè sẻn|A parsimonious budget leaves no room for waste.
+pellucid|/pəˈluː.sɪd/|adj|trong sáng, cực kỳ rõ ràng|Her pellucid prose makes complex ideas effortless.
+perspicacious|/ˌpɜːr.spəˈkeɪ.ʃəs/|adj|sâu sắc, tinh tường|A perspicacious observer spots subtle shifts early.
+quintessential|/ˌkwɪn.t̬əˈsen.ʃəl/|adj|tinh túy, điển hình nhất|Pho is the quintessential Vietnamese comfort dish.
+recalcitrant|/rɪˈkæl.sə.trənt/|adj|ngoan cố, khó bảo|The committee negotiated with recalcitrant members.
+sagacious|/səˈɡeɪ.ʃəs/|adj|khôn ngoan, sáng suốt|Her sagacious counsel prevented a costly mistake.
+sycophant|/ˈsɪk.ə.fænt/|n|kẻ nịnh bợ|Strong leaders value honest critics over sycophants.
+tenacious|/təˈneɪ.ʃəs/|adj|bền bỉ, ngoan cường|Tenacious learners turn daily habits into mastery.
+ubiquity|/juːˈbɪk.wə.t̬i/|n|sự hiện diện khắp nơi|The ubiquity of mobile apps reshaped daily habits.
+verisimilitude|/ˌver.ə.səˈmɪl.ə.tuːd/|n|tính chân thực như thật|Rich dialogue gave the historical novel verisimilitude.`
+    };
+
+    /* =========================================================================
+       2. PHẢN XẠ GIAO TIẾP A1–C2 (18 NGÀY × 10 CÂU = 180 MẪU CÂU THẬT)
+       Định dạng: en|vi
+       ========================================================================= */
+    const COMM_RAW = {
+      A1: [
+        {
+          id: 'comm-A1-1', day: 1, title: 'Chào hỏi & Giới thiệu',
+          raw: `Hello! Good morning, how are you today?|Xin chào! Chào buổi sáng, hôm nay bạn khỏe không?
+I am doing great, thank you. And you?|Tôi rất khỏe, cảm ơn bạn. Còn bạn thì sao?
+Hi, my name is Lan. What is your name?|Chào bạn, tên tôi là Lan. Tên bạn là gì?
+It is really nice to meet you here.|Thật sự rất vui được gặp bạn ở đây.
+Where are you from?|Bạn đến từ đâu vậy?
+I am from Vietnam. How about you?|Tôi đến từ Việt Nam. Còn bạn thì sao?
+Is this your first time in this city?|Đây có phải lần đầu bạn đến thành phố này không?
+I live with my family in a small house.|Tôi sống cùng gia đình trong một ngôi nhà nhỏ.
+It was lovely talking to you today.|Hôm nay nói chuyện với bạn thật vui.
+Goodbye! Have a wonderful day ahead!|Tạm biệt! Chúc bạn một ngày tuyệt vời phía trước!`
+        },
+        {
+          id: 'comm-A1-2', day: 2, title: 'Mua sắm & Ăn uống',
+          raw: `Good afternoon, could I see the menu, please?|Chào buổi chiều, cho tôi xem thực đơn được không?
+I would like a cup of iced coffee with milk.|Cho tôi một ly cà phê sữa đá nhé.
+Less sugar and less ice, please.|Cho tôi ít đường và ít đá nhé.
+I will have the chicken noodle soup, please.|Cho tôi gọi món phở gà nhé.
+Excuse me, can I have the bill, please?|Xin lỗi, cho tôi xin hóa đơn thanh toán nhé?
+How much does this white T-shirt cost?|Chiếc áo thun màu trắng này giá bao nhiêu vậy?
+Do you have this shirt in a larger size?|Bạn có chiếc áo sơ mi này cỡ lớn hơn không?
+Can I try this jacket on over there?|Tôi có thể thử chiếc áo khoác này ở đằng kia không?
+I will take these black shoes, please.|Tôi sẽ lấy đôi giày màu đen này nhé.
+Do you accept credit cards or only cash?|Ở đây nhận thẻ tín dụng hay chỉ tiền mặt?`
+        },
+        {
+          id: 'comm-A1-3', day: 3, title: 'Hỏi đường & Thời gian',
+          raw: `Excuse me, what time is it right now?|Xin lỗi, cho hỏi bây giờ là mấy giờ rồi?
+It is a quarter past eight in the morning.|Bây giờ là tám giờ mười lăm phút sáng.
+What time do you usually wake up?|Bạn thường thức dậy lúc mấy giờ?
+Excuse me, where is the nearest bus stop?|Xin lỗi, trạm xe buýt gần nhất ở đâu vậy?
+Go straight ahead for two hundred meters.|Cứ đi thẳng phía trước hai trăm mét.
+Turn left at the corner next to the bank.|Rẽ trái ở góc đường ngay cạnh ngân hàng.
+Is the train station far from this street?|Nhà ga tàu hỏa có xa con phố này không?
+No, it takes about ten minutes on foot.|Không đâu, đi bộ mất khoảng mười phút thôi.
+What time does the next train leave?|Mấy giờ chuyến tàu tiếp theo khởi hành?
+Thank you so much for your clear directions!|Cảm ơn bạn rất nhiều vì chỉ đường rất rõ ràng!`
+        }
+      ],
+      A2: [
+        {
+          id: 'comm-A2-1', day: 1, title: 'Lịch trình & Công việc',
+          raw: `Are you free to catch up over coffee this week?|Tuần này bạn có rảnh gặp nhau uống cà phê không?
+Thursday afternoon works really well for me.|Chiều thứ Năm rất thuận tiện cho tôi.
+I am really sorry, something urgent came up at work.|Tôi thực sự xin lỗi, có việc gấp đột xuất ở chỗ làm.
+Would it be okay if we move our meeting to Friday?|Chúng ta dời cuộc hẹn sang thứ Sáu có ổn không?
+I am stuck in heavy traffic; I will be ten minutes late.|Tôi đang bị kẹt xe nặng; tôi sẽ đến muộn mười phút.
+I have worked as a support specialist for two years.|Tôi đã làm chuyên viên hỗ trợ được hai năm.
+I am organized, patient, and always meet my deadlines.|Tôi làm việc có tổ chức, kiên nhẫn và luôn đúng hạn.
+Please send me the monthly report before five PM.|Vui lòng gửi cho tôi báo cáo tháng trước năm giờ chiều.
+Let us confirm the schedule by text tomorrow morning.|Sáng mai chúng ta nhắn tin xác nhận lại lịch nhé.
+I am looking forward to seeing you on Friday!|Tôi rất mong được gặp bạn vào thứ Sáu!`
+        },
+        {
+          id: 'comm-A2-2', day: 2, title: 'Du lịch & Đặt phòng',
+          raw: `Good afternoon, I have a reservation under the name Nguyen.|Chào buổi chiều, tôi có đặt phòng dưới tên Nguyễn.
+I booked a quiet double room with a balcony for two nights.|Tôi đã đặt một phòng đôi yên tĩnh có ban công cho hai đêm.
+Is breakfast included in the room rate?|Bữa sáng có bao gồm trong giá phòng không?
+Could we have a late check-out at two PM tomorrow?|Ngày mai chúng tôi có thể trả phòng muộn lúc hai giờ chiều không?
+Where is the check-in counter for flight VN240?|Quầy làm thủ tục cho chuyến bay VN240 ở đâu vậy?
+Would you prefer a window seat or an aisle seat?|Quý khách thích ghế gần cửa sổ hay ghế sát lối đi?
+Excuse me, has the flight to Da Nang been delayed?|Xin lỗi, chuyến bay đi Đà Nẵng có bị hoãn không?
+Please fasten your seatbelt; we are about to land.|Vui lòng thắt dây an toàn; chúng ta sắp hạ cánh rồi.
+Where can I collect my checked luggage after landing?|Tôi có thể lấy hành lý ký gửi ở đâu sau khi hạ cánh?
+Could you help us call a taxi to the city center?|Bạn có thể giúp chúng tôi gọi tắc-xi về trung tâm không?`
+        },
+        {
+          id: 'comm-A2-3', day: 3, title: 'Sức khỏe & Đời sống',
+          raw: `Good morning, doctor. I have not felt well since yesterday.|Chào bác sĩ. Từ hôm qua đến giờ tôi thấy không khỏe.
+I have a sore throat, a dry cough, and a mild fever.|Tôi bị đau họng, ho khan và sốt nhẹ.
+Take these tablets twice a day right after meals.|Uống những viên thuốc này hai lần một ngày sau bữa ăn.
+Make sure to drink plenty of warm water and rest well.|Nhớ uống nhiều nước ấm và nghỉ ngơi đầy đủ nhé.
+Excuse me, I bought this shirt yesterday, but it is too tight.|Xin lỗi, hôm qua tôi mua chiếc áo này nhưng mặc hơi chật.
+Could I exchange it for a larger size, please?|Tôi có thể đổi nó sang cỡ lớn hơn được không?
+My phone battery just died; could I use your charger?|Điện thoại tôi vừa hết pin; tôi dùng nhờ sạc chút được không?
+Do you mind if I open the window for some fresh air?|Bạn có phiền nếu tôi mở cửa sổ cho thoáng khí không?
+You should listen to short podcasts for fifteen minutes daily.|Bạn nên nghe các podcast ngắn mười lăm phút mỗi ngày.
+Thanks for your helpful advice; I feel much clearer now.|Cảm ơn lời khuyên hữu ích của bạn; giờ tôi thấy rõ hơn nhiều.`
+        }
+      ],
+      B1: [
+        {
+          id: 'comm-B1-1', day: 1, title: 'Nêu ý kiến & Thảo luận',
+          raw: `From my point of view, flexible hours increase productivity.|Theo quan điểm của tôi, giờ làm linh hoạt giúp tăng năng suất.
+I completely agree with you on that point.|Tôi hoàn toàn đồng ý với bạn ở điểm đó.
+That is a fair point, though we should also consider the budget.|Đó là một ý hợp lý, nhưng chúng ta cũng nên cân nhắc ngân sách.
+I see what you mean, but I look at it slightly differently.|Tôi hiểu ý bạn, nhưng tôi nhìn nhận vấn đề hơi khác một chút.
+Personally, I think learning through context works much better.|Cá nhân tôi nghĩ học qua ngữ cảnh mang lại hiệu quả tốt hơn nhiều.
+You have a strong argument, especially regarding long-term costs.|Bạn có lập luận rất thuyết phục, đặc biệt về chi phí dài hạn.
+I am afraid I have to disagree with that approach.|Tôi e rằng mình phải không đồng ý với cách tiếp cận đó.
+Could you explain why you feel so strongly about this?|Bạn có thể giải thích tại sao bạn lại tin tưởng mạnh mẽ vào điều này không?
+To be honest, I have mixed feelings about working fully remotely.|Thành thật mà nói, tôi có cảm xúc lẫn lộn về việc làm từ xa hoàn toàn.
+Let us find a middle ground that works well for everyone.|Hãy tìm một điểm chung dung hòa phù hợp với tất cả mọi người.`
+        },
+        {
+          id: 'comm-B1-2', day: 2, title: 'Xử lý sự cố',
+          raw: `Excuse me, I have been waiting for my order for forty minutes.|Xin lỗi, tôi đã đợi đơn hàng của mình bốn mươi phút rồi.
+I am really sorry for the delay; let me check immediately.|Tôi thực sự xin lỗi vì sự chậm trễ; để tôi kiểm tra ngay.
+Unfortunately, the internet connection in my room keeps dropping.|Thật không may, kết nối mạng trong phòng tôi cứ bị ngắt liên tục.
+I completely understand your frustration, and we will fix this.|Tôi hoàn toàn hiểu sự bất tiện của bạn, và chúng tôi sẽ khắc phục ngay.
+The item arrived damaged even though the box looked fine.|Sản phẩm giao tới bị hỏng mặc dù hộp bên ngoài trông vẫn ổn.
+Would you be able to send a replacement before Friday?|Bên bạn có thể gửi sản phẩm thay thế trước thứ Sáu không?
+I noticed an extra charge on my bill that I do not recognize.|Tôi thấy có một khoản phí phụ trên hóa đơn mà tôi không rõ.
+Thank you for bringing this to our attention; we will refund it.|Cảm ơn bạn đã báo cho chúng tôi biết; chúng tôi sẽ hoàn tiền.
+Could I speak with a supervisor if this cannot be resolved today?|Tôi có thể trao đổi với quản lý nếu hôm nay chưa giải quyết được không?
+I appreciate how calmly and professionally you handled this.|Tôi đánh giá cao cách bạn xử lý vấn đề bình tĩnh và chuyên nghiệp.`
+        },
+        {
+          id: 'comm-B1-3', day: 3, title: 'Giao tiếp công sở',
+          raw: `Let us get started and review today's main agenda items.|Chúng ta hãy bắt đầu và điểm qua các nội dung chính hôm nay.
+Before we move on, does anyone have questions about the timeline?|Trước khi chuyển tiếp, có ai thắc mắc về tiến độ không?
+I would like to share a quick update on our marketing campaign.|Tôi muốn chia sẻ nhanh tình hình cập nhật về chiến dịch tiếp thị.
+We are currently on track to finish the first phase by Friday.|Hiện tại chúng ta đang đúng tiến độ để xong giai đoạn đầu trước thứ Sáu.
+Could we push the deadline back by two days for higher quality?|Chúng ta có thể lùi hạn chót hai ngày để đảm bảo chất lượng cao hơn không?
+Sorry to interrupt, but I think we overlooked an important detail.|Xin lỗi vì ngắt lời, nhưng tôi nghĩ chúng ta đã bỏ sót một chi tiết quan trọng.
+Let us assign clear owners for each action item before wrapping up.|Hãy phân công người phụ trách rõ ràng cho từng đầu việc trước khi kết thúc.
+I will send out a brief summary of our meeting this afternoon.|Chiều nay tôi sẽ gửi bản tóm tắt ngắn gọn về cuộc họp của chúng ta.
+When facing tight deadlines, I prioritize tasks and communicate early.|Khi gặp hạn chót gấp, tôi sắp xếp ưu tiên và trao đổi sớm.
+Thanks everyone for the productive discussion and helpful ideas!|Cảm ơn mọi người vì buổi thảo luận hiệu quả và những ý tưởng hữu ích!`
+        }
+      ],
+      B2: [
+        {
+          id: 'comm-B2-1', day: 1, title: 'Thuyết trình & Báo cáo',
+          raw: `Thank you all for joining; today I will walk you through our Q3 results.|Cảm ơn mọi người đã tham dự; hôm nay tôi sẽ trình bày kết quả quý 3.
+As you can see from this chart, user retention grew steadily.|Như anh chị thấy trên biểu đồ này, tỷ lệ giữ chân người dùng tăng đều.
+Let me highlight three key takeaways from our customer survey.|Để tôi nhấn mạnh ba điểm rút ra chính từ khảo sát khách hàng.
+To put these numbers into perspective, last year's average was half.|Để đặt các con số này vào bối cảnh, mức trung bình năm ngoái chỉ bằng một nửa.
+This brings me to the next crucial part of our strategy.|Điều này dẫn tôi đến phần quan trọng tiếp theo trong chiến lược.
+We encountered a minor bottleneck, which we have since resolved.|Chúng tôi gặp một nút thắt nhỏ, nhưng đã giải quyết xong từ đó.
+Looking ahead, our primary objective is to streamline onboarding.|Nhìn về phía trước, mục tiêu chính của chúng tôi là tinh gọn quy trình nhập môn.
+I would be happy to elaborate on any of these figures afterward.|Tôi rất sẵn lòng giải thích chi tiết hơn về bất kỳ số liệu nào sau buổi này.
+In summary, consistent execution is paying off across all teams.|Tóm lại, việc thực thi đều đặn đang mang lại thành quả ở mọi đội nhóm.
+Thank you for your attention; the floor is now open for questions.|Cảm ơn sự lắng nghe của mọi người; bây giờ xin mời các câu hỏi.`
+        },
+        {
+          id: 'comm-B2-2', day: 2, title: 'Đàm phán & Thỏa thuận',
+          raw: `We value our partnership and want to find a mutually beneficial deal.|Chúng tôi trân trọng quan hệ đối tác và muốn tìm thỏa thuận đôi bên cùng có lợi.
+Is there any room for flexibility regarding the payment schedule?|Liệu có thể linh hoạt thêm về lịch trình thanh toán không?
+If we commit to a two-year contract, could you lower the unit cost?|Nếu chúng tôi cam kết hợp đồng hai năm, bên bạn có thể giảm đơn giá không?
+We can meet your target price provided that the volume increases.|Chúng tôi có thể đáp ứng mức giá mục tiêu với điều kiện sản lượng tăng.
+That figure is slightly above what we had allocated for this quarter.|Con số đó hơi cao hơn mức chúng tôi đã phân bổ cho quý này.
+What if we include free technical support during the rollout phase?|Hay là chúng tôi bổ sung hỗ trợ kỹ thuật miễn phí trong giai đoạn triển khai?
+Let me consult with our finance team and get back to you by Thursday.|Để tôi trao đổi với đội tài chính rồi phản hồi bạn trước thứ Năm.
+We are very close to a consensus; let us clarify the final clause.|Chúng ta đã rất gần sự đồng thuận; hãy làm rõ điều khoản cuối cùng.
+Once both sides sign off on the revised terms, we can launch immediately.|Khi hai bên ký duyệt điều khoản điều chỉnh, chúng ta có thể triển khai ngay.
+I am confident this agreement will create lasting value for both firms.|Tôi tin chắc thỏa thuận này sẽ tạo giá trị bền vững cho cả hai công ty.`
+        },
+        {
+          id: 'comm-B2-3', day: 3, title: 'Hội thoại tự nhiên',
+          raw: `It completely slipped my mind that the cafe closes early on Sundays.|Tôi hoàn toàn quên mất là quán cà phê đóng cửa sớm vào Chủ nhật.
+To be perfectly honest, I did not expect the workshop to be so practical.|Thành thật mà nói, tôi không ngờ buổi hội thảo lại thực tế đến vậy.
+She has a knack for explaining complex concepts in plain English.|Cô ấy có tài giải thích những khái niệm phức tạp bằng tiếng Anh dễ hiểu.
+All things considered, moving closer to the office was the right call.|Xét mọi khía cạnh, chuyển đến gần văn phòng là quyết định đúng đắn.
+We had better leave a bit early just in case the weather takes a turn.|Chúng ta nên đi sớm một chút phòng khi thời tiết chuyển xấu.
+I am torn between taking a short coastal trip or staying home to rest.|Tôi đang phân vân giữa đi du lịch biển ngắn ngày hay ở nhà nghỉ ngơi.
+Once you get the hang of the daily rhythm, studying feels effortless.|Khi bạn đã quen nhịp độ hằng ngày, việc học trở nên thật nhẹ nhàng.
+Let us play it by ear this weekend depending on how tired we feel.|Cuối tuần này cứ tùy cơ ứng biến xem chúng ta thấy khỏe hay mệt nhé.
+Speaking of career changes, did you hear that Minh launched his own studio?|Nhắc đến chuyển việc, bạn có nghe Minh vừa mở xưởng riêng chưa?
+It was so refreshing to catch up; let us not leave it so long next time!|Gặp lại nhau thật sảng khoái; lần tới đừng để lâu thế mới gặp nhé!`
+        }
+      ],
+      C1: [
+        {
+          id: 'comm-C1-1', day: 1, title: 'Tranh luận chuyên sâu',
+          raw: `While I acknowledge the short-term benefits, the long-term risks remain.|Dù tôi ghi nhận lợi ích ngắn hạn, những rủi ro dài hạn vẫn còn đó.
+The empirical data clearly corroborates our initial hypothesis.|Dữ liệu thực nghiệm củng cố rõ ràng giả thuyết ban đầu của chúng tôi.
+It would be an oversimplification to blame a single factor for this shift.|Sẽ là quá đơn giản hóa nếu đổ lỗi cho một yếu tố duy nhất về sự thay đổi này.
+What sets this proposal apart is its pragmatic focus on execution.|Điều làm đề xuất này nổi bật là trọng tâm thực tế vào khâu thực thi.
+We must scrutinize the underlying assumptions before scaling the policy.|Chúng ta phải xem xét kỹ các giả định nền tảng trước khi nhân rộng chính sách.
+Far from resolving the issue, the temporary measure may exacerbate it.|Thay vì giải quyết vấn đề, biện pháp tạm thời có thể làm nó trầm trọng thêm.
+I would argue that transparency is conducive to sustainable public trust.|Tôi cho rằng sự minh bạch tạo điều kiện cho niềm tin công chúng bền vững.
+There is a noticeable discrepancy between projected and actual outcomes.|Có một sự chênh lệch đáng chú ý giữa kết quả dự kiến và thực tế.
+To remain impartial, we should weigh evidence from multiple stakeholders.|Để giữ sự công tâm, chúng ta nên cân nhắc bằng chứng từ nhiều bên liên quan.
+Ultimately, a nuanced balance is far more effective than rigid rules.|Sau cùng, sự cân bằng tinh tế hiệu quả hơn nhiều so với quy định cứng nhắc.`
+        },
+        {
+          id: 'comm-C1-2', day: 2, title: 'Giao tiếp chuyên nghiệp',
+          raw: `I appreciate you taking the time to walk us through the architecture.|Tôi trân trọng việc bạn dành thời gian trình bày chi tiết cấu trúc hệ thống.
+Could we table that topic for now and circle back after the audit?|Chúng ta tạm gác chủ đề đó lại và quay lại sau đợt kiểm toán được không?
+I want to ensure we are fully aligned on the deliverables before Friday.|Tôi muốn đảm bảo chúng ta hoàn toàn thống nhất về đầu ra trước thứ Sáu.
+Her meticulous attention to detail saved the team from a costly error.|Sự tỉ mỉ đến từng chi tiết của cô ấy đã giúp đội tránh một sai sót tốn kém.
+We need to bolster our contingency plan in light of recent supply shifts.|Chúng ta cần củng cố kế hoạch dự phòng trước những biến động nguồn cung gần đây.
+Thank you for flagging that discrepancy so early in the review cycle.|Cảm ơn bạn đã chỉ ra sự sai lệch đó rất sớm trong chu kỳ rà soát.
+Let us foster an environment where constructive dissent is welcomed.|Hãy xây dựng môi trường nơi những ý kiến phản biện mang tính xây dựng được đón nhận.
+The initiative has already yielded tangible improvements in client retention.|Sáng kiến này đã mang lại cải thiện rõ rệt về tỷ lệ giữ chân khách hàng.
+I will disseminate the updated guidelines to all regional leads by noon.|Tôi sẽ phổ biến hướng dẫn cập nhật cho tất cả trưởng khu vực trước buổi trưa.
+Please do not hesitate to reach out if any ambiguity arises.|Xin đừng ngần ngại liên hệ nếu phát sinh bất kỳ điểm nào chưa rõ.`
+        },
+        {
+          id: 'comm-C1-3', day: 3, title: 'Thành ngữ & Sắc thái',
+          raw: `We need to think outside the box rather than rely on outdated templates.|Chúng ta cần tư duy đột phá thay vì dựa vào những khuôn mẫu lỗi thời.
+Cutting corners on quality control will inevitably backfire down the road.|Làm ẩu ở khâu kiểm soát chất lượng chắc chắn sẽ phản tác dụng về sau.
+He hit the nail on the head when he pointed out the communication gap.|Anh ấy đã nói trúng tim đen khi chỉ ra khoảng trống trong giao tiếp.
+Let us not jump the gun until the final verification comes through.|Đừng vội hành động trước khi có xác nhận cuối cùng.
+The new policy was a blessing in disguise for smaller independent teams.|Chính sách mới hóa ra lại là trong cái rủi có cái may cho các nhóm nhỏ.
+She went the extra mile to make sure every international guest felt welcome.|Cô ấy đã nỗ lực vượt bậc để mọi vị khách quốc tế đều cảm thấy được chào đón.
+At the end of the day, consistent execution outweighs grand intentions.|Sau cùng thì việc thực thi đều đặn vẫn quan trọng hơn những dự định lớn lao.
+We are still ironing out a few minor kinks before the public launch.|Chúng tôi vẫn đang tinh chỉnh vài trục trặc nhỏ trước khi ra mắt công chúng.
+That remark was completely out of left field and caught everyone off guard.|Nhận xét đó hoàn toàn bất ngờ và khiến mọi người không kịp trở tay.
+Getting everyone on the same page early prevents friction later on.|Giúp mọi người cùng chung tiếng nói từ sớm sẽ tránh mâu thuẫn về sau.`
+        }
+      ],
+      C2: [
+        {
+          id: 'comm-C2-1', day: 1, title: 'Phiên dịch & Diễn đạt tinh tế',
+          raw: `The speaker's remarks carry a subtle undertone of cautious optimism.|Phát biểu của diễn giả mang theo sắc thái tinh tế của sự lạc quan thận trọng.
+Capturing the cultural idiom matters far more than a literal translation.|Nắm bắt được sắc thái văn hóa quan trọng hơn nhiều so với dịch sát từng chữ.
+Her pellucid prose renders even the most intricate policy effortless to grasp.|Văn phong trong sáng của cô khiến ngay cả chính sách phức tạp nhất cũng dễ hiểu.
+It is worth distinguishing between the ostensible motive and the real catalyst.|Cần phân biệt rõ giữa động cơ bề ngoài và chất xúc tác thực sự.
+The two traditions are inextricably intertwined in contemporary Vietnamese life.|Hai truyền thống đó đan xen không thể tách rời trong đời sống Việt Nam đương đại.
+He navigated the delicate diplomatic exchange with remarkable equanimity.|Ông ấy đã xử lý cuộc trao đổi ngoại giao tế nhị với sự điềm tĩnh đáng nể.
+Rather than obfuscating the issue, clear metaphors illuminate core truths.|Thay vì làm rối vấn đề, ẩn dụ rõ ràng giúp soi sáng những chân lý cốt lõi.
+The essay challenges the false dichotomy between tradition and innovation.|Bài luận thách thức sự phân đôi sai lầm giữa truyền thống và đổi mới.
+Every regional dialect preserves its own charming lexical idiosyncrasies.|Mỗi phương ngữ vùng miền đều lưu giữ những nét từ vựng đặc thù đầy cuốn hút.
+Her sagacious counsel steered the board away from a shortsighted merger.|Lời khuyên sáng suốt của bà đã giúp hội đồng tránh một thương vụ sáp nhập thiển cận.`
+        },
+        {
+          id: 'comm-C2-2', day: 2, title: 'Phản biện học thuật',
+          raw: `Compelling though the framework may appear, its empirical base is narrow.|Dù khung lý thuyết có vẻ thuyết phục, cơ sở thực nghiệm của nó vẫn còn hẹp.
+The authors offer a cogent critique, yet overlook regional socioeconomic variance.|Các tác giả đưa ra phản biện chặt chẽ, nhưng bỏ qua sự khác biệt kinh tế xã hội vùng miền.
+One might cautiously infer that structural factors play a decisive role.|Người ta có thể thận trọng suy luận rằng các yếu tố cấu trúc đóng vai trò quyết định.
+Notwithstanding these methodological limitations, the study breaks new ground.|Bất chấp những hạn chế về phương pháp luận, nghiên cứu vẫn mở ra hướng đi mới.
+Such findings serve as a bellwether for broader institutional transformation.|Những phát hiện như vậy đóng vai trò chỉ báo cho sự chuyển đổi thể chế rộng lớn hơn.
+Albeit concise, the monograph synthesizes decades of disparate scholarship.|Tuy ngắn gọn, chuyên khảo đã tổng hợp hàng thập kỷ nghiên cứu phân tán.
+It would be premature to treat automation as a universal panacea for productivity.|Sẽ là vội vàng nếu xem tự động hóa như phương thuốc vạn năng cho năng suất.
+Had the baseline metrics been calibrated earlier, the variance would be minimal.|Giá như các chỉ số chuẩn được hiệu chỉnh sớm hơn, độ sai lệch đã ở mức tối thiểu.
+The argument hinges on a premise that warrants far more rigorous scrutiny.|Lập luận dựa trên một tiền đề đòi hỏi sự kiểm chứng khắt khe hơn nhiều.
+Taken together, these strands weave a persuasive and cohesive thesis.|Đặt cạnh nhau, những mạch ý này dệt nên một luận điểm thuyết phục và chặt chẽ.`
+        },
+        {
+          id: 'comm-C2-3', day: 3, title: 'Giao tiếp cấp cao',
+          raw: `We remain circumspect about rapid expansion until regulatory clarity emerges.|Chúng tôi vẫn thận trọng với việc mở rộng nhanh cho đến khi quy định rõ ràng hơn.
+Her strategic acumen transformed a fragile venture into an industry leader.|Sự nhạy bén chiến lược của bà đã biến một dự án non trẻ thành đơn vị dẫn đầu ngành.
+Should unforeseen headwinds materialize, our reserves will cushion the impact.|Nếu những trở ngại bất ngờ xuất hiện, nguồn dự trữ sẽ giúp giảm chấn tác động.
+He was magnanimous in crediting the entire engineering team for the triumph.|Ông ấy thật độ lượng khi ghi nhận công lao chiến thắng cho toàn bộ đội kỹ sư.
+A fastidious commitment to craft distinguishes enduring brands from ephemeral fads.|Sự cầu toàn với tay nghề phân biệt thương hiệu bền vững với trào lưu nhất thời.
+Navigating this regulatory conundrum demands both legal rigor and creative vision.|Giải bài toán pháp lý hóc búa này đòi hỏi cả sự chặt chẽ lẫn tầm nhìn sáng tạo.
+We must ensure that short-term expediency never compromises long-term integrity.|Chúng ta phải đảm bảo lợi ích trước mắt không bao giờ đánh đổi sự chính trực lâu dài.
+Much as we admire the ambition, the timeline requires a realistic recalibration.|Dù rất ngưỡng mộ tham vọng đó, tiến độ vẫn cần được điều chỉnh lại cho thực tế.
+Her tenacious leadership kept morale high throughout an arduous transition.|Sự lãnh đạo bền bỉ của bà giữ vững tinh thần trong suốt giai đoạn chuyển giao gian nan.
+I trust this nuanced summary captures the spirit of our executive dialogue.|Tôi tin bản tóm tắt tinh tế này đã truyền tải trọn vẹn tinh thần cuộc đối thoại.`
+        }
+      ]
+    };
+
+    /* =========================================================================
+       3. NGỮ PHÁP ĐẦY ĐỦ A1–C2 (37 BÀI ĐỘC LẬP — TÁCH RIÊNG HOÀN TOÀN 13 THÌ)
+       Định dạng:
+       - ex: en|vi
+       - q: câu hỏi|A|B|C|D|indexĐúng|giải thích (5 câu/bài)
+       ========================================================================= */
+    const GRAMMAR_RAW = {
+      A1: [
+        {
+          id: 'gram-A1-1', step: 1, title: 'Động từ To Be', sub: 'am / is / are',
+          formula: '(+) I am | He/She/It is | You/We/They are\n(-) S + am/is/are + not\n(?) Am/Is/Are + S + ...?',
+          usage: 'Giới thiệu tên, tuổi, nghề nghiệp, quốc tịch|Mô tả tính chất, cảm xúc, vị trí ở hiện tại',
+          signal: 'I → am | He, She, It, số ít → is | You, We, They, số nhiều → are',
+          ex: `I am a student from Vietnam.|Tôi là một sinh viên đến từ Việt Nam.
+She is very kind and patient.|Cô ấy rất tốt bụng và kiên nhẫn.
+Are they at home right now?|Họ có đang ở nhà lúc này không?`,
+          q: `My sister ____ a nurse at a local hospital.|am|is|are|be|1|Chủ ngữ số ít "My sister" đi với "is".
+We ____ very happy to meet you today.|am|is|are|be|2|Chủ ngữ số nhiều "We" đi với "are".
+____ you ready for the English lesson?|Am|Is|Are|Do|2|Câu hỏi To Be với "you" dùng "Are".
+I ____ not tired; I feel great.|is|am|are|do|1|Chủ ngữ "I" đi với "am".
+These books ____ very easy to read.|is|am|are|be|2|"These books" số nhiều → "are".`
+        },
+        {
+          id: 'gram-A1-2', step: 2, title: 'Thì Hiện tại đơn', sub: 'Present Simple',
+          formula: '(+) S + V(s/es)\n(-) S + do/does + not + V-inf\n(?) Do/Does + S + V-inf?',
+          usage: 'Diễn tả thói quen lặp lại hằng ngày|Diễn tả sự thật hiển nhiên, lịch trình cố định',
+          signal: 'every day, always, usually, often, sometimes, never',
+          ex: `I drink warm water every morning.|Tôi uống nước ấm mỗi sáng.
+He goes to work by bus every day.|Anh ấy đi làm bằng xe buýt mỗi ngày.
+Does she like iced coffee?|Cô ấy có thích cà phê đá không?`,
+          q: `She ____ coffee every morning before work.|drink|drinks|drinking|drank|1|Ngôi thứ 3 số ít "She" ở Hiện tại đơn thêm -s → drinks.
+My brother ____ to school by bicycle.|go|gos|goes|going|2|"go" tận cùng bằng -o → goes.
+They ____ not eat meat on Mondays.|does|are|do|is|2|Phủ định Hiện tại đơn với "They" → do not.
+____ your friend speak English?|Do|Does|Is|Are|1|Chủ ngữ số ít "your friend" → Does.
+She doesn't ____ to the market on Sunday.|goes|go|going|went|1|Sau "doesn't" luôn dùng động từ nguyên mẫu → go.`
+        },
+        {
+          id: 'gram-A1-3', step: 3, title: 'Thì Hiện tại tiếp diễn', sub: 'Present Continuous',
+          formula: '(+) S + am/is/are + V-ing\n(-) S + am/is/are + not + V-ing\n(?) Am/Is/Are + S + V-ing?',
+          usage: 'Hành động ĐANG diễn ra ngay tại lúc nói|Hành động tạm thời trong thời gian hiện tại',
+          signal: 'now, right now, at the moment, Look!, Listen!',
+          ex: `Look! It is raining outside.|Nhìn kìa! Bên ngoài trời đang mưa.
+I am reading a great book right now.|Lúc này tôi đang đọc một cuốn sách rất hay.
+Are they playing in the garden?|Họ có đang chơi ngoài vườn không?`,
+          q: `Listen! The birds ____ outside the window.|sing|sings|are singing|sang|2|Có "Listen!" chỉ hành động đang diễn ra → are singing.
+I ____ cooking dinner right now.|am|is|are|do|0|Chủ ngữ "I" + V-ing → am.
+She ____ not working today; she is resting.|do|does|is|are|2|Hiện tại tiếp diễn với "She" → is not working.
+What ____ you doing at the moment?|do|is|are|am|2|Câu hỏi Hiện tại tiếp diễn với "you" → are.
+They are ____ for the bus at the station.|wait|waits|waiting|waited|2|Cấu trúc am/is/are + V-ing → waiting.`
+        },
+        {
+          id: 'gram-A1-4', step: 4, title: 'Thì Quá khứ đơn', sub: 'Past Simple',
+          formula: '(+) S + V-ed / V2 (To Be: was/were)\n(-) S + didn’t + V-inf (wasn’t/weren’t)\n(?) Did + S + V-inf? (Was/Were + S...?)',
+          usage: 'Hành động đã xảy ra và kết thúc hoàn toàn trong quá khứ',
+          signal: 'yesterday, last night/week/year, ... ago, in 2020',
+          ex: `I visited my grandparents last Sunday.|Chủ nhật trước tôi đã thăm ông bà.
+She bought a blue dress yesterday.|Hôm qua cô ấy đã mua một chiếc váy xanh.
+Were you at home last night?|Tối qua bạn có ở nhà không?`,
+          q: `We ____ to the cinema last Saturday.|go|goes|went|going|2|Quá khứ đơn của "go" là "went".
+He ____ not watch TV last night.|was|does|did|were|2|Phủ định Quá khứ đơn động từ thường → did not.
+Did she ____ fresh fruit at the market?|buy|bought|buys|buying|0|Sau "Did" luôn dùng động từ nguyên mẫu → buy.
+My parents ____ in Da Nang last week.|was|were|are|did|1|Chủ ngữ số nhiều "My parents" với To Be quá khứ → were.
+They ____ their house yesterday morning.|clean|cleans|cleaned|cleaning|2|Động từ có quy tắc thêm -ed → cleaned.`
+        },
+        {
+          id: 'gram-A1-5', step: 5, title: 'Thì Tương lai đơn', sub: 'Future Simple (Will)',
+          formula: '(+) S + will + V-inf\n(-) S + will not (won’t) + V-inf\n(?) Will + S + V-inf?',
+          usage: 'Quyết định nảy ra ngay lúc nói|Lời hứa, lời đề nghị giúp đỡ hoặc dự đoán (I think...)',
+          signal: 'tomorrow, soon, I think, I promise, probably',
+          ex: `That bag looks heavy. I will help you.|Túi đó trông nặng quá. Tôi sẽ giúp bạn.
+I think it will be sunny tomorrow.|Tôi nghĩ ngày mai trời sẽ nắng.
+I promise I won't be late again.|Tôi hứa sẽ không đến muộn nữa.`,
+          q: `It is warm in here. I ____ open the window.|am|will|did|was|1|Quyết định tức thời ngay lúc nói → will.
+I promise I ____ tell anyone.|won't|don't|am not|didn't|0|Lời hứa phủ định dùng will not (won't).
+She will ____ you back in ten minutes.|calls|calling|call|called|2|Sau "will" luôn dùng nguyên mẫu → call.
+I think they ____ enjoy this movie.|will|are|were|did|0|Dự đoán sau "I think" → will.
+____ you please close the door?|Do|Are|Will|Did|2|Lời nhờ vả lịch sự → Will you please...?`
+        },
+        {
+          id: 'gram-A1-6', step: 6, title: 'Danh từ & Mạo từ', sub: 'a / an / the & Số nhiều',
+          formula: '• a + âm phụ âm (a book) | an + âm nguyên âm (an apple, an hour)\n• the + vật đã xác định / duy nhất (the sun)\n• Số nhiều: +s, +es, y→ies, bất quy tắc (children)',
+          usage: 'Dùng a/an khi nhắc đến 1 vật lần đầu; dùng the khi đã xác định hoặc duy nhất',
+          signal: 'an hour (h câm) | a university (âm /j/)',
+          ex: `I eat an apple every afternoon.|Tôi ăn một quả táo mỗi buổi chiều.
+The sun is very bright today.|Hôm nay mặt trời rất sáng.
+There are three children in the park.|Có ba đứa trẻ trong công viên.`,
+          q: `He waited for ____ hour at the bus stop.|a|an|the|không dùng|1|"hour" bắt đầu bằng âm nguyên âm (h câm) → an.
+She bought ____ umbrella because of the rain.|a|an|the|không dùng|1|"umbrella" bắt đầu bằng âm nguyên âm → an.
+Look at ____ sky! It is so blue.|a|an|the|không dùng|2|Sự vật duy nhất trong tự nhiên → the sky.
+There are two ____ on the table.|box|boxs|boxes|boxies|2|Tận cùng bằng -x thêm -es → boxes.
+The ____ are playing happily in the yard.|child|childs|children|childrens|2|Số nhiều bất quy tắc của "child" là "children".`
+        },
+        {
+          id: 'gram-A1-7', step: 7, title: 'Đại từ & Giới từ cơ bản', sub: 'in / on / at & Tân ngữ',
+          formula: '• AT + giờ, ban đêm (at 7:00, at night)\n• ON + thứ, ngày, bề mặt (on Monday, on the table)\n• IN + tháng, mùa, năm, bên trong (in July, in the bag)',
+          usage: 'Quy tắc thời gian từ nhỏ đến lớn: AT (giờ) → ON (ngày) → IN (tháng/mùa/năm)|Đại từ tân ngữ sau động từ/giới từ: me, him, her, us, them',
+          signal: 'in the morning | on Sunday | at night',
+          ex: `Our class starts at eight o'clock.|Lớp học của chúng ta bắt đầu lúc tám giờ.
+We visit our family on Sunday.|Chúng tôi thăm gia đình vào Chủ nhật.
+Please give me a glass of water.|Làm ơn cho tôi một cốc nước.`,
+          q: `The train leaves ____ 6:30 AM.|in|on|at|to|2|Trước giờ giấc cụ thể dùng "at".
+My birthday is ____ Friday this year.|in|on|at|for|1|Trước thứ trong tuần dùng "on".
+Flowers bloom everywhere ____ spring.|in|on|at|by|0|Trước mùa trong năm dùng "in".
+My keys are ____ the kitchen table.|in|on|at|under|1|Nằm trên bề mặt bàn → on.
+Please give ____ a glass of warm water.|I|my|me|mine|2|Sau động từ "give" dùng đại từ tân ngữ → me.`
+        },
+        {
+          id: 'gram-A1-8', step: 8, title: 'Động từ khuyết thiếu cơ bản', sub: 'can / must / should',
+          formula: '(+) S + can / must / should + V-inf\n(-) S + can’t / mustn’t / shouldn’t + V-inf\n(?) Can / Should + S + V-inf?',
+          usage: 'can (khả năng, xin phép) | must (bắt buộc) | should (lời khuyên nên làm)',
+          signal: 'Không thêm -s cho ngôi He/She/It; động từ sau luôn nguyên mẫu.',
+          ex: `She can speak English and French.|Cô ấy có thể nói tiếng Anh và tiếng Pháp.
+You should drink warm water today.|Hôm nay bạn nên uống nước ấm.
+All riders must wear a helmet.|Tất cả người đi xe phải đội mũ bảo hiểm.`,
+          q: `My brother ____ play the guitar very well.|can|cans|is can|can to|0|"can" giữ nguyên cho mọi ngôi.
+She can ____ very fast.|runs|running|run|ran|2|Sau "can" luôn là động từ nguyên mẫu → run.
+You look tired. You ____ get some rest.|should|should to|mustn't|can't|0|Lời khuyên nên nghỉ ngơi → should.
+Drivers ____ stop at a red traffic light.|must|mustn't|shouldn't|can't|0|Quy định bắt buộc → must.
+You ____ smoke inside the hospital.|should|mustn't|can|must|1|Cấm làm việc gì → mustn't.`
+        }
+      ],
+      A2: [
+        {
+          id: 'gram-A2-1', step: 9, title: 'Thì Quá khứ tiếp diễn', sub: 'Past Continuous',
+          formula: '(+) S + was/were + V-ing\n(-) S + wasn’t / weren’t + V-ing\n(?) Was/Were + S + V-ing?',
+          usage: 'Hành động đang diễn ra tại 1 thời điểm cụ thể trong quá khứ|Hành động đang xảy ra (was/were + V-ing) thì hành động khác xen vào (V-ed/V2)',
+          signal: 'at 8 PM yesterday, while, when',
+          ex: `I was cooking dinner at 7 PM yesterday.|Lúc 7 giờ tối hôm qua tôi đang nấu bữa tối.
+They were walking when it started to rain.|Họ đang đi bộ thì trời bắt đầu mưa.
+Were you sleeping when I called?|Bạn có đang ngủ lúc tôi gọi không?`,
+          q: `At 8 o'clock last night, she ____ a book.|read|was reading|is reading|were reading|1|Mốc giờ cụ thể quá khứ + "she" → was reading.
+We ____ dinner when the phone rang.|had|are having|were having|have|2|Hành động đang xảy ra thì "rang" xen vào → were having.
+What ____ you doing at this time yesterday?|was|were|did|are|1|Chủ ngữ "you" ở Quá khứ tiếp diễn → were.
+He ____ not listening when the teacher spoke.|was|were|did|is|0|Chủ ngữ "He" → was not listening.
+While mom was cooking, dad ____ the floor.|swept|was sweeping|sweeps|is sweeping|1|Hai hành động song song với "While" → was sweeping.`
+        },
+        {
+          id: 'gram-A2-2', step: 10, title: 'Thì Hiện tại hoàn thành', sub: 'Present Perfect',
+          formula: '(+) S + have/has + V3/ed\n(-) S + haven’t / hasn’t + V3/ed\n(?) Have/Has + S + V3/ed?',
+          usage: 'Trải nghiệm trong đời (không nêu rõ thời gian cụ thể)|Hành động kéo dài từ quá khứ đến hiện tại (since / for)',
+          signal: 'ever, never, already, yet, just, since + mốc, for + khoảng',
+          ex: `I have visited Da Nang three times.|Tôi đã từng đến Đà Nẵng ba lần.
+We have lived here for five years.|Chúng tôi đã sống ở đây được năm năm.
+Have you finished your homework yet?|Bạn đã làm xong bài tập về nhà chưa?`,
+          q: `She ____ visited Ha Long Bay twice.|have|has|is|did|1|Chủ ngữ số ít "She" → has + V3/ed.
+I have known my best friend ____ ten years.|since|for|yet|already|1|"ten years" là khoảng thời gian → for.
+She has studied English ____ last September.|for|since|just|yet|1|"last September" là mốc thời gian → since.
+Have you booked the hotel room ____?|already|just|since|yet|3|Cuối câu hỏi Hiện tại hoàn thành → yet.
+I have never ____ a horse before.|ride|rode|ridden|riding|2|Phân từ hai (V3) của "ride" là "ridden".`
+        },
+        {
+          id: 'gram-A2-3', step: 11, title: 'Thì Tương lai gần', sub: 'Be going to',
+          formula: '(+) S + am/is/are + going to + V-inf\n(-) S + am/is/are + not + going to + V-inf\n(?) Am/Is/Are + S + going to + V-inf?',
+          usage: 'Dự định, kế hoạch đã lên sẵn từ trước|Dự đoán sắp xảy ra dựa trên dấu hiệu rõ trước mắt',
+          signal: 'tonight, this weekend, next month, Look at those dark clouds!',
+          ex: `I am going to study English tonight.|Tối nay tôi dự định học tiếng Anh.
+Look at those clouds! It is going to rain.|Nhìn mây đen kìa! Trời sắp mưa rồi.
+Are you going to travel this summer?|Mùa hè này bạn có dự định đi du lịch không?`,
+          q: `We ____ going to visit Hue next month.|am|is|are|will|2|Chủ ngữ "We" → are going to.
+Look at the dark clouds! It ____ rain soon.|is going to|rains|rained|was|0|Dự đoán có dấu hiệu rõ trước mắt → is going to.
+She is going to ____ a new bicycle.|buys|buying|buy|bought|2|Sau "going to" dùng động từ nguyên mẫu → buy.
+What ____ you going to cook for dinner?|do|are|is|will|1|Câu hỏi với "you" → are.
+I am ____ to call my mother this evening.|go|goes|going|went|2|Cấu trúc chuẩn: am/is/are + going to + V.`
+        },
+        {
+          id: 'gram-A2-4', step: 12, title: 'So sánh hơn & So sánh nhất', sub: 'Comparatives & Superlatives',
+          formula: '• Hơn: adj-er + than | more + adj dài + than\n• Nhất: the + adj-est | the most + adj dài\n• Bất quy tắc: good → better → the best | bad → worse → the worst',
+          usage: 'So sánh giữa 2 đối tượng (hơn) và nổi bật nhất trong nhóm từ 3 trở lên (nhất)',
+          signal: 'than (so sánh hơn) | the ... in the world / of all (so sánh nhất)',
+          ex: `The train is faster than the bus.|Tàu hỏa nhanh hơn xe buýt.
+This is the best noodle soup in town.|Đây là quán phở ngon nhất trong thị trấn.
+Ha Long Bay is one of the most famous places.|Vịnh Hạ Long là một trong những nơi nổi tiếng nhất.`,
+          q: `That was ____ trip of my life!|the goodest|better|the best|most good|2|So sánh nhất của "good" là "the best".
+This hotel is ____ comfortable than the old one.|more|most|the more|very|0|So sánh hơn tính từ dài có "than" → more.
+July is usually ____ month of the year here.|hotter|the hotest|the hottest|most hot|2|So sánh nhất tính từ ngắn gấp đôi t → the hottest.
+Living in the suburb is ____ than downtown.|quiet|quieter|quietest|more quiet|1|So sánh hơn tính từ ngắn có "than" → quieter.
+This is the ____ difficult question in the test.|more|most|best|very|1|So sánh nhất tính từ dài → the most difficult.`
+        },
+        {
+          id: 'gram-A2-5', step: 13, title: 'Câu điều kiện loại 0 & loại 1', sub: 'Zero & First Conditional',
+          formula: '• Loại 0 (Sự thật): If + Hiện tại đơn, Hiện tại đơn\n• Loại 1 (Có thể xảy ra): If + Hiện tại đơn, S + will/can + V-inf',
+          usage: 'Loại 0 nói về quy luật tự nhiên; Loại 1 nói về tình huống có thể xảy ra ở tương lai',
+          signal: 'KHÔNG dùng "will" ngay trong mệnh đề chứa "If".',
+          ex: `If you heat ice, it melts quickly.|Nếu bạn đun nóng băng, nó sẽ tan chảy nhanh.
+If it rains tomorrow, we will stay home.|Nếu ngày mai trời mưa, chúng tôi sẽ ở nhà.
+If you practice daily, your English will improve.|Nếu bạn luyện mỗi ngày, tiếng Anh sẽ tiến bộ.`,
+          q: `If you mix blue and yellow, you ____ green.|got|will get|get|getting|2|Sự thật hiển nhiên (Loại 0) → Hiện tại đơn: get.
+If the weather ____ nice tomorrow, we will go out.|will be|is|was|be|1|Mệnh đề "If" Loại 1 chia Hiện tại đơn → is.
+If she studies hard, she ____ pass the exam.|will|would|did|is|0|Mệnh đề chính Loại 1 dùng "will + V-inf".
+If you ____ hurry, you will miss the bus.|don't|won't|didn't|aren't|0|Phủ định Hiện tại đơn trong mệnh đề If → don't.
+Water ____ if you heat it to 100 degrees.|boil|boils|boiled|will boil|1|Quy luật tự nhiên, chủ ngữ "Water" số ít → boils.`
+        },
+        {
+          id: 'gram-A2-6', step: 14, title: 'Câu bị động cơ bản', sub: 'Hiện tại đơn & Quá khứ đơn Passive',
+          formula: '• Hiện tại đơn: S + am/is/are + V3/ed\n• Quá khứ đơn: S + was/were + V3/ed',
+          usage: 'Nhấn mạnh vào đối tượng chịu tác động của hành động hơn là người thực hiện',
+          signal: 'is spoken, are cleaned, was built, were delivered',
+          ex: `English is spoken around the world.|Tiếng Anh được nói trên khắp thế giới.
+Breakfast is served from 6:30 to 10:00 AM.|Bữa sáng được phục vụ từ 6:30 đến 10:00 sáng.
+This bridge was built a hundred years ago.|Cây cầu này được xây dựng một trăm năm trước.`,
+          q: `Coffee ____ grown in the Central Highlands.|is|are|does|be|0|"Coffee" không đếm được → is grown.
+These rooms ____ cleaned every morning.|is|are|do|have|1|"These rooms" số nhiều ở hiện tại → are cleaned.
+The new library ____ opened in 2022.|is|was|were|did|1|Quá khứ ("in 2022") + số ít → was opened.
+All parcels ____ delivered safely yesterday.|was|were|are|did|1|Quá khứ ("yesterday") + số nhiều → were delivered.
+Vietnamese pho is ____ all over the world.|enjoy|enjoying|enjoyed|enjoys|2|Bị động cần phân từ hai (V3/ed) → enjoyed.`
+        },
+        {
+          id: 'gram-A2-7', step: 15, title: 'Danh động từ (V-ing) & Nguyên mẫu (To-V)', sub: 'Gerunds vs. Infinitives',
+          formula: '• V + V-ing: enjoy, finish, suggest, mind, avoid, keep\n• V + to-V: want, decide, plan, hope, promise, agree, learn',
+          usage: 'Sau giới từ (in, on, at, for, about) LUÔN dùng V-ing|Dùng to-V để chỉ mục đích',
+          signal: 'enjoy reading | decide to go | thank you for helping',
+          ex: `I enjoy listening to podcasts in the morning.|Tôi thích nghe podcast vào buổi sáng.
+We decided to book a hotel near the sea.|Chúng tôi quyết định đặt khách sạn gần biển.
+Thank you for helping me today.|Cảm ơn bạn đã giúp tôi hôm nay.`,
+          q: `They decided ____ to Da Nang for their holiday.|go|going|to go|went|2|Sau "decide" dùng to-V → to go.
+He really enjoys ____ in the park every morning.|jog|jogging|to jog|jogged|1|Sau "enjoy" luôn dùng V-ing → jogging.
+Do you mind ____ the window for a minute?|open|to open|opening|opened|2|Sau "mind" luôn dùng V-ing → opening.
+She promised ____ me back after the meeting.|call|calling|to call|called|2|Sau "promise" dùng to-V → to call.
+Thank you for ____ me with my luggage.|help|to help|helping|helped|2|Sau giới từ "for" luôn dùng V-ing → helping.`
+        }
+      ],
+      B1: [
+        {
+          id: 'gram-B1-1', step: 16, title: 'Thì Hiện tại hoàn thành tiếp diễn', sub: 'Present Perfect Continuous',
+          formula: '(+) S + have/has + been + V-ing\n(-) S + haven’t / hasn’t + been + V-ing\n(?) Have/Has + S + been + V-ing?',
+          usage: 'Nhấn mạnh tính LIÊN TỤC của hành động bắt đầu trong quá khứ và vẫn tiếp diễn ở hiện tại',
+          signal: 'for, since, all morning, lately, recently',
+          ex: `I have been studying English for two hours.|Tôi đã học tiếng Anh liên tục suốt hai tiếng rồi.
+She has been working here since 2023.|Cô ấy đã làm việc liên tục ở đây từ năm 2023.
+Have you been walking in the rain?|Bạn vừa đi bộ dưới mưa à?`,
+          q: `She ____ been practicing the piano all morning.|have|has|is|was|1|Chủ ngữ "She" → has been + V-ing.
+We have been ____ for the bus for twenty minutes.|wait|waited|waiting|waits|2|Cấu trúc have/has + been + V-ing → waiting.
+How long ____ you been living here?|do|are|have|did|2|Câu hỏi Hiện tại hoàn thành tiếp diễn với "you" → Have.
+He looks tired because he ____ been working overtime.|has|have|was|is|0|Hành động kéo dài gây dấu hiệu ở hiện tại → has.
+They ____ not been sleeping well this week.|has|are|have|did|2|Chủ ngữ "They" → have not been sleeping.`
+        },
+        {
+          id: 'gram-B1-2', step: 17, title: 'Thì Quá khứ hoàn thành', sub: 'Past Perfect',
+          formula: '(+) S + had + V3/ed\n(-) S + hadn’t + V3/ed\n(?) Had + S + V3/ed?',
+          usage: 'Hành động xảy ra và hoàn thành TRƯỚC một hành động khác hoặc 1 mốc thời gian trong quá khứ',
+          signal: 'before, after, by the time, already (trong bối cảnh quá khứ)',
+          ex: `By the time we arrived, the train had already left.|Khi chúng tôi tới nơi thì chuyến tàu đã rời đi rồi.
+She had finished the report before the meeting started.|Cô ấy đã hoàn thành báo cáo trước khi cuộc họp bắt đầu.
+Had you ever visited Hue before last summer?|Trước mùa hè năm ngoái bạn đã từng thăm Huế chưa?`,
+          q: `When I reached the station, the bus ____ already left.|has|had|was|did|1|Xảy ra trước hành động quá khứ ("reached") → had left.
+She ____ never seen snow before she moved abroad.|has|had|was|did|1|Tính đến trước mốc quá khứ ("moved") → had.
+By the time the movie started, we had ____ snacks.|buy|buying|bought|buys|2|Sau "had" dùng V3 của "buy" → bought.
+He realized he ____ forgotten his passport.|has|had|was|is|1|Quên trước lúc nhận ra → had forgotten.
+____ they finished dinner before you arrived?|Have|Did|Had|Were|2|Câu hỏi Quá khứ hoàn thành → Had.`
+        },
+        {
+          id: 'gram-B1-3', step: 18, title: 'Thì Quá khứ hoàn thành tiếp diễn', sub: 'Past Perfect Continuous',
+          formula: '(+) S + had + been + V-ing\n(-) S + hadn’t + been + V-ing\n(?) Had + S + been + V-ing?',
+          usage: 'Nhấn mạnh khoảng thời gian kéo dài LIÊN TỤC của 1 hành động trước 1 sự việc khác trong quá khứ',
+          signal: 'for + khoảng thời gian + before/when + Quá khứ đơn',
+          ex: `They had been driving for three hours before stopping.|Họ đã lái xe liên tục ba tiếng trước khi dừng nghỉ.
+She was tired because she had been studying all night.|Cô ấy mệt vì đã học liên tục suốt cả đêm.
+How long had you been waiting when the taxi arrived?|Bạn đã đợi bao lâu khi chiếc tắc-xi tới?`,
+          q: `We ____ been waiting for an hour when it arrived.|have|had|were|are|1|Kéo dài liên tục trước mốc quá khứ → had been waiting.
+He had been ____ for two hours before it rained.|work|worked|working|works|2|Cấu trúc had + been + V-ing → working.
+Her eyes were red because she ____ been crying.|has|had|was|is|1|Nguyên nhân kéo dài trước kết quả quá khứ → had.
+How long had they been ____ before finding the cafe?|walk|walked|walking|walks|2|Sau "had been" luôn là V-ing → walking.
+I ____ been learning English for two years before visiting London.|have|had|was|am|1|Quá trình kéo dài trước mốc quá khứ → had.`
+        },
+        {
+          id: 'gram-B1-4', step: 19, title: 'Thì Tương lai tiếp diễn', sub: 'Future Continuous',
+          formula: '(+) S + will be + V-ing\n(-) S + won’t be + V-ing\n(?) Will + S + be + V-ing?',
+          usage: 'Hành động SẼ ĐANG DIỄN RA tại một thời điểm xác định trong tương lai',
+          signal: 'at this time tomorrow, at 8 PM next Friday, this time next week',
+          ex: `At 9 AM tomorrow, I will be flying to Da Nang.|Vào 9 giờ sáng mai, tôi sẽ đang bay đi Đà Nẵng.
+This time next week, we will be relaxing on the beach.|Giờ này tuần sau, chúng tôi sẽ đang thư giãn trên bãi biển.
+Will you be using the laptop at 8 PM tonight?|Lúc 8 giờ tối nay bạn có đang dùng máy tính không?`,
+          q: `At this time tomorrow, we ____ sitting on the train.|will|will be|are|were|1|Mốc thời điểm cụ thể ở tương lai → will be + V-ing.
+She will be ____ a presentation at 10 AM Monday.|give|gave|giving|gives|2|Cấu trúc will be + V-ing → giving.
+Don't call at noon; I ____ be having lunch with a client.|am|will|was|have|1|Hành động sẽ đang diễn ra ở tương lai → will.
+What will you ____ doing this time next year?|be|are|being|been|0|Sau "will" dùng nguyên mẫu "be".
+They won't be ____ at the office on Saturday.|work|worked|working|works|2|Phủ định Tương lai tiếp diễn → won't be working.`
+        },
+        {
+          id: 'gram-B1-5', step: 20, title: 'Câu điều kiện loại 2 & loại 3', sub: 'Second & Third Conditional',
+          formula: '• Loại 2 (Trái hiện tại): If + S + V-ed/V2 (were), S + would/could + V-inf\n• Loại 3 (Trái quá khứ): If + S + had + V3/ed, S + would/could + have + V3/ed',
+          usage: 'Loại 2 giả định trái thực tế hiện tại; Loại 3 giả định trái quá khứ / bày tỏ tiếc nuối',
+          signal: 'If I were you, I would... | If we had left earlier, we would have...',
+          ex: `If I were you, I would accept the job offer.|Nếu tôi là bạn, tôi sẽ nhận lời mời làm việc đó.
+If I had more time, I would learn the piano.|Nếu có nhiều thời gian hơn, tôi sẽ học đàn piano.
+If we had left earlier, we would have caught the train.|Nếu đi sớm hơn, chúng ta đã bắt kịp chuyến tàu rồi.`,
+          q: `If I ____ you, I would apply for that scholarship.|am|was|were|be|2|Lời khuyên chuẩn Loại 2 dùng "were".
+If she ____ closer to work, she would walk daily.|lives|lived|will live|living|1|Mệnh đề If Loại 2 chia Quá khứ đơn → lived.
+If I had ____ about the meeting, I would have attended.|know|knew|known|knowing|2|Sau "had" trong Loại 3 cần V3 → known.
+They ____ have arrived on time without the traffic.|will|would|had|did|1|Mệnh đề chính Loại 3 → would have + V3.
+We would have ____ you if we had known.|call|calling|called|calls|2|Sau "would have" dùng V3/ed → called.`
+        },
+        {
+          id: 'gram-B1-6', step: 21, title: 'Câu tường thuật', sub: 'Reported Speech',
+          formula: '• Lời kể: S + said (that) / told + O + S + V (lùi 1 thì)\n• Câu hỏi: S + asked + (O) + if/Wh- + S + V (KHÔNG đảo ngữ)\n• Mệnh lệnh: S + told/asked + O + (not) to + V-inf',
+          usage: 'Thuật lại lời nói, câu hỏi hoặc yêu cầu của người khác (nhớ lùi thì và đổi đại từ)',
+          signal: 'will → would | can → could | today → that day',
+          ex: `She said that she loved historical novels.|Cô ấy nói rằng cô ấy thích tiểu thuyết lịch sử.
+He asked me where I lived.|Anh ấy hỏi tôi sống ở đâu.
+The doctor told me to drink warm water.|Bác sĩ dặn tôi hãy uống nước ấm.`,
+          q: `"I am busy." → He said he ____ busy.|is|was|were|has been|1|Lùi Hiện tại đơn về Quá khứ đơn → was.
+She ____ me that she was moving to Da Nang.|said|told|spoke|asked|1|Có tân ngữ "me" ngay sau → dùng "told".
+"I will help you." → Minh said he ____ help me.|will|would|can|did|1|Lùi "will" thành "would".
+"Where do you live?" → He asked me where ____.|do I live|did I live|I lived|lived I|2|Không đảo ngữ và lùi thì → I lived.
+"Don't be late!" → My boss told us ____ late.|not be|not to be|don't be|to not|1|Mệnh lệnh phủ định tường thuật → not to be.`
+        },
+        {
+          id: 'gram-B1-7', step: 22, title: 'Mệnh đề quan hệ xác định', sub: 'who / which / that / whose / where',
+          formula: '• who / that (người) | which / that (vật)\n• where (nơi chốn) | whose + N (sở hữu)',
+          usage: 'Cung cấp thông tin thiết yếu để xác định rõ danh từ đứng trước (KHÔNG dùng dấu phẩy)',
+          signal: 'the person who... | the app that... | the cafe where...',
+          ex: `The teacher who taught us is very patient.|Cô giáo người đã dạy chúng tôi rất kiên nhẫn.
+This is the app that helps me review daily.|Đây là ứng dụng giúp tôi ôn tập hằng ngày.
+That is the cafe where we first met.|Đó là quán cà phê nơi chúng ta gặp nhau lần đầu.`,
+          q: `The woman ____ sits next to me is a designer.|which|who|where|whose|1|Chỉ người ("The woman") → who.
+I lost the notebook ____ had all my notes.|who|where|which|whose|2|Chỉ vật ("the notebook") → which.
+This is the peaceful village ____ my grandparents live.|which|who|where|whose|2|Chỉ nơi chốn → where.
+Do you know the student ____ bag is on the desk?|who|which|whose|where|2|Chỉ sự sở hữu → whose.
+The movie ____ we watched last night was great.|who|where|that|whose|2|Chỉ vật trong mệnh đề xác định → that.`
+        }
+      ],
+      B2: [
+        {
+          id: 'gram-B2-1', step: 23, title: 'Thì Tương lai hoàn thành', sub: 'Future Perfect',
+          formula: '(+) S + will have + V3/ed\n(-) S + won’t have + V3/ed\n(?) Will + S + have + V3/ed?',
+          usage: 'Diễn tả hành động SẼ HOÀN THÀNH TRƯỚC một thời điểm hoặc sự việc cụ thể trong tương lai',
+          signal: 'by + mốc tương lai (by Friday, by 2028, by the time + Hiện tại đơn)',
+          ex: `By Friday, we will have finished the whole report.|Trước thứ Sáu, chúng tôi sẽ hoàn thành xong toàn bộ báo cáo.
+She will have graduated by next June.|Cô ấy sẽ tốt nghiệp trước tháng Sáu tới.
+Will you have completed the course by December?|Bạn sẽ hoàn thành khóa học trước tháng Mười Hai chứ?`,
+          q: `By next month, I ____ saved enough for the trip.|will|will have|have|am|1|Có "By next month" → Tương lai hoàn thành: will have + V3.
+She will have ____ three books by the end of the year.|read|reading|reads|to read|0|Phân từ hai của "read" là "read" (/red/).
+By the time you arrive, we will have ____ dinner.|cook|cooking|cooked|cooks|2|Cấu trúc will have + V3/ed → cooked.
+____ they have completed the bridge by 2028?|Do|Have|Will|Are|2|Câu hỏi Tương lai hoàn thành → Will + S + have + V3.
+He won't have ____ the project before Monday.|finish|finishing|finished|finishes|2|Phủ định Tương lai hoàn thành → won't have finished.`
+        },
+        {
+          id: 'gram-B2-2', step: 24, title: 'Thì Tương lai hoàn thành tiếp diễn', sub: 'Future Perfect Continuous',
+          formula: '(+) S + will have been + V-ing\n(-) S + won’t have been + V-ing\n(?) Will + S + have been + V-ing?',
+          usage: 'Nhấn mạnh khoảng thời gian kéo dài LIÊN TỤC của hành động tính đến một mốc trong tương lai',
+          signal: 'by + mốc tương lai + for + khoảng thời gian',
+          ex: `By July, she will have been working here for five years.|Tính đến tháng Bảy, cô ấy sẽ đã làm việc ở đây được năm năm.
+By 8 PM, I will have been studying for three hours.|Đến 8 giờ tối, tôi sẽ đã học liên tục được ba tiếng.
+How long will you have been living here by next year?|Tính đến năm sau bạn sẽ đã sống ở đây được bao lâu?`,
+          q: `By June, we will have been ____ here for ten years.|live|lived|living|lives|2|Cấu trúc will have been + V-ing → living.
+By 5 PM, he ____ have been driving for six hours.|is|will|has|had|1|Tương lai hoàn thành tiếp diễn dùng "will have been".
+Next month, she will have ____ teaching for a decade.|be|being|been|was|2|Cấu trúc chuẩn: will + have + been + V-ing.
+How long will they have been ____ by the time we arrive?|wait|waited|waiting|waits|2|Sau "have been" dùng V-ing → waiting.
+By tonight, I ____ have been working on this all week.|will|am|have|had|0|Mốc tương lai "By tonight" → will have been.`
+        },
+        {
+          id: 'gram-B2-3', step: 25, title: 'Cấu trúc Used to / Be used to / Get used to', sub: 'Thói quen quá khứ & Sự thích nghi',
+          formula: '• S + used to + V-inf (Đã từng làm trong quá khứ)\n• S + be used to + V-ing / N (Đã quen với)\n• S + get used to + V-ing / N (Đang dần quen với)',
+          usage: 'Phân biệt chính xác "used to + V-inf" (quá khứ) với "be/get used to + V-ing" (quen thuộc)',
+          signal: 'didn’t use to + V-inf | am/is/are used to + V-ing',
+          ex: `I used to live in a quiet village.|Tôi đã từng sống ở một ngôi làng yên tĩnh.
+She is used to waking up early for work.|Cô ấy đã quen với việc dậy sớm đi làm.
+He is getting used to the new workflow.|Anh ấy đang dần quen với quy trình làm việc mới.`,
+          q: `He ____ to drink three cups of coffee a day.|use|used|is used|using|1|Thói quen quá khứ → used to + V-inf.
+She is used to ____ in a fast-paced office.|work|worked|working|works|2|Sau "be used to" dùng V-ing → working.
+Did you ____ to play football after school?|used|use|using|are used|1|Sau "Did" dùng nguyên mẫu → use.
+I am slowly getting used to ____ on the left.|drive|drove|driving|drives|2|Sau "get used to" dùng V-ing → driving.
+They didn't ____ to travel abroad often.|used|use|using|were used|1|Sau "didn't" dùng "use to".`
+        },
+        {
+          id: 'gram-B2-4', step: 26, title: 'Câu điều ước (Wish) & Điều kiện hỗn hợp', sub: 'Wish / If only & Mixed Conditionals',
+          formula: '• Wish/If only + V-ed (ước hiện tại) | + had V3 (ước quá khứ)\n• Hỗn hợp: If + S + had + V3 (quá khứ), S + would + V-inf (kết quả hiện tại)',
+          usage: 'Bày tỏ mong ước trái thực tế hoặc giả thiết quá khứ dẫn đến kết quả ở hiện tại',
+          signal: 'now / today ở mệnh đề chính của câu điều kiện hỗn hợp.',
+          ex: `I wish I had started practicing English earlier.|Ước gì tôi đã bắt đầu luyện tiếng Anh sớm hơn.
+If I had taken that job, I would live in Tokyo now.|Nếu tôi đã nhận việc đó, giờ tôi đang sống ở Tokyo rồi.
+If only we had more time this afternoon!|Giá như chiều nay chúng ta có thêm thời gian!`,
+          q: `I wish I ____ more free time on weekdays.|have|had|will have|having|1|Ước trái hiện tại lùi về Quá khứ đơn → had.
+She wishes she ____ booked the flight last week.|has|had|was|did|1|Ước trái quá khứ → Quá khứ hoàn thành: had booked.
+If he had studied medicine, he ____ be a doctor now.|will|would|would have|had|1|Điều kiện hỗn hợp (kết quả ở hiện tại "now") → would + V-inf.
+If only I ____ speak Japanese fluently right now!|can|could|will|have|1|Ước ở hiện tại lùi "can" thành "could".
+If she hadn't missed the train, she ____ be here now.|would|will|would have|had|0|Kết quả ở hiện tại ("now") → would + V-inf.`
+        },
+        {
+          id: 'gram-B2-5', step: 27, title: 'Mệnh đề quan hệ không xác định & Rút gọn', sub: 'Non-defining & Reduced Relative Clauses',
+          formula: '• Không xác định: N xác định, who/which/where/whose ..., V (KHÔNG dùng "that")\n• Rút gọn chủ động: V-ing | Rút gọn bị động: V3/ed',
+          usage: 'Bổ sung thông tin phụ có dấu phẩy và rút gọn câu cho văn phong chuyên nghiệp',
+          signal: 'Da Lat, which is cool, ... | The report written by Lan...',
+          ex: `Da Lat, which is famous for pine hills, is cool all year.|Đà Lạt, nơi nổi tiếng với đồi thông, mát mẻ quanh năm.
+The man sitting near the window is our manager.|Người đàn ông đang ngồi gần cửa sổ là quản lý của chúng tôi.
+The report written by Lan was very clear.|Bản báo cáo được viết bởi Lan rất rõ ràng.`,
+          q: `Hoi An, ____ is a heritage site, attracts many visitors.|that|which|who|where|1|Sau dấu phẩy chỉ địa danh làm chủ ngữ → which (KHÔNG dùng that).
+The woman ____ to the client is our lead designer.|talk|talking|talked|talks|1|Rút gọn mệnh đề quan hệ mang nghĩa chủ động → talking.
+The emails ____ yesterday have all been answered.|send|sending|sent|sends|2|Rút gọn mệnh đề quan hệ mang nghĩa bị động → sent.
+My brother, ____ works in IT, fixed my laptop.|that|which|who|whose|2|Chỉ người sau dấu phẩy → who.
+Books ____ in plain language are easier to enjoy.|write|writing|written|wrote|2|Rút gọn bị động ("được viết") → written.`
+        },
+        {
+          id: 'gram-B2-6', step: 28, title: 'Bị động nâng cao & Thể nhờ vả', sub: 'Have / Get something done',
+          formula: '• Nhờ vả: S + have / get + vật + V3/ed\n• Bị động tường thuật: It is said that... / S + is said to + V-inf',
+          usage: 'Diễn tả việc thuê/nhờ người khác làm dịch vụ cho mình (cắt tóc, sửa xe, in tài liệu)',
+          signal: 'have my hair cut | get the laptop repaired',
+          ex: `I had my laptop repaired yesterday.|Hôm qua tôi đã mang máy tính đi sửa.
+She gets her hair cut every two months.|Cô ấy đi cắt tóc hai tháng một lần.
+It is widely believed that daily habits shape success.|Người ta tin rộng rãi rằng thói quen hằng ngày định hình thành công.`,
+          q: `I need to have my motorbike ____ this weekend.|check|checking|checked|checks|2|Thể nhờ vả: have + vật + V3/ed → checked.
+She got her passport ____ before the summer trip.|renew|renewing|renewed|renews|2|Cấu trúc get + vật + V3/ed → renewed.
+We are having the kitchen ____ next month.|paint|painting|painted|paints|2|Thuê người sơn bếp → having + vật + painted.
+It is ____ that this bridge is over 100 years old.|say|saying|said|says|2|Bị động tường thuật: It is said that...
+He is believed ____ have lived in Hanoi for years.|that|to|for|of|1|Cấu trúc: S + is believed + to + V.`
+        }
+      ],
+      C1: [
+        {
+          id: 'gram-C1-1', step: 29, title: 'Đảo ngữ nhấn mạnh', sub: 'Never, Rarely, Not only, Little...',
+          formula: 'Trạng từ phủ định/hạn chế + Trợ động từ + S + V\n• Never have I seen... | Not only does she..., but she also...',
+          usage: 'Nhấn mạnh sắc thái trang trọng trong thuyết trình, báo cáo và văn viết học thuật',
+          signal: 'Never, Rarely, Seldom, Not only, Little, Only after',
+          ex: `Never have I seen such a clear presentation.|Chưa bao giờ tôi thấy một bài thuyết trình rõ ràng đến thế.
+Not only does she speak English, but she also speaks French.|Cô ấy không chỉ nói tiếng Anh mà còn nói cả tiếng Pháp.
+Rarely do we encounter such calm weather in July.|Hiếm khi chúng tôi gặp thời tiết êm dịu thế này vào tháng Bảy.`,
+          q: `Never ____ I experienced such warm hospitality.|have|did|am|was|0|Đảo ngữ Hiện tại hoàn thành với "Never" → Never have I + V3.
+Not only ____ he finish early, but he also helped us.|do|does|did|was|2|Bối cảnh quá khứ ("helped") → đảo ngữ dùng "did".
+Rarely ____ such an opportunity arise twice.|do|does|is|has|1|Chủ ngữ số ít "such an opportunity" + động từ "arise" → does.
+Little ____ they know how big the project would grow.|do|did|have|were|1|Bối cảnh quá khứ ("would grow") → Little did they know.
+Only after reviewing the data ____ we spot the error.|do|did|have|are|1|Đảo ngữ ở mệnh đề chính sau "Only after..." → did we spot.`
+        },
+        {
+          id: 'gram-C1-2', step: 30, title: 'Câu chẻ nhấn mạnh', sub: 'Cleft Sentences (It is... that / What...)',
+          formula: '• It is / was + thành phần nhấn mạnh + that / who + ...\n• What + S + V + is / was + thành phần nhấn mạnh',
+          usage: 'Tập trung toàn bộ sự chú ý của người nghe vào đúng thông tin quan trọng nhất',
+          signal: 'It was Minh who... | What matters most is...',
+          ex: `It was daily consistency that improved my fluency.|Chính sự đều đặn hằng ngày đã cải thiện độ trôi chảy của tôi.
+What I appreciate most is your honest feedback.|Điều tôi trân trọng nhất là góp ý trung thực của bạn.
+It is the quiet atmosphere that makes this cafe special.|Chính không gian yên tĩnh làm quán cà phê này đặc biệt.`,
+          q: `It was her calm tone ____ convinced the board.|what|which|that|whom|2|Câu chẻ chuẩn: It was + N + that + V.
+____ matters most is building a steady daily habit.|That|It|What|Which|2|Câu chẻ với "What": What + V + is...
+It is my mentor ____ encouraged me to apply.|which|what|who|whose|2|Nhấn mạnh đối tượng chỉ người → who (hoặc that).
+What we need right now ____ a clear action plan.|are|is|were|be|1|Mệnh đề "What we need" làm chủ ngữ số ít → is.
+It was in Hanoi ____ they first launched the studio.|which|what|that|where|2|Câu chẻ nhấn mạnh trạng ngữ nơi chốn chuẩn dùng "that".`
+        },
+        {
+          id: 'gram-C1-3', step: 31, title: 'Thức giả định', sub: 'Subjunctive (suggest / insist / essential that...)',
+          formula: 'S + suggest / recommend / insist / demand + that + S + (should) + V-inf\nIt is essential / vital / crucial + that + S + V-inf',
+          usage: 'Diễn đạt đề xuất, yêu cầu hoặc sự cần thiết một cách trang trọng (V giữ nguyên mẫu cho mọi ngôi)',
+          signal: 'insist that he be... | suggest that she review...',
+          ex: `The manager suggested that he review the contract.|Quản lý gợi ý rằng anh ấy nên xem lại hợp đồng.
+It is essential that every applicant be on time.|Điều thiết yếu là mọi ứng viên phải có mặt đúng giờ.
+She insisted that the report include clear figures.|Cô ấy yêu cầu bản báo cáo phải có số liệu rõ ràng.`,
+          q: `The committee recommended that he ____ the budget.|revises|revise|revised|revising|1|Thức giả định dùng động từ nguyên mẫu cho mọi ngôi → revise.
+It is vital that every guest ____ informed early.|is|are|be|was|2|To Be trong thức giả định luôn là nguyên mẫu "be".
+She insisted that the team ____ not rush the launch.|does|did|do|không dùng|3|Phủ định thức giả định: S + not + V-inf (không dùng trợ động từ).
+The doctor advised that she ____ more water daily.|drinks|drink|drank|drinking|1|Sau "advised that" dùng nguyên mẫu → drink.
+It is crucial that the file ____ backed up tonight.|is|was|be|been|2|Bị động thức giả định: be + V3/ed → be backed up.`
+        },
+        {
+          id: 'gram-C1-4', step: 32, title: 'Mệnh đề phân từ', sub: 'Participle Clauses (V-ing / V3 / Having V3)',
+          formula: '• Chủ động: V-ing ..., S + V\n• Bị động: V3/ed ..., S + V\n• Xảy ra trước: Having + V3/ed ..., S + V',
+          usage: 'Rút gọn hai mệnh đề cùng chủ ngữ giúp câu văn cô đọng, mượt mà chuẩn C1',
+          signal: 'Chủ ngữ hai vế PHẢI giống nhau.',
+          ex: `Having finished the audit, the team celebrated.|Sau khi hoàn thành kiểm toán, cả nhóm đã ăn mừng.
+Designed for mobile, the app runs effortlessly.|Được thiết kế cho di động, ứng dụng chạy thật mượt mà.
+Walking along the river, she thought of a new idea.|Khi đi bộ dọc bờ sông, cô ấy nảy ra một ý tưởng mới.`,
+          q: `____ finished the report early, she went for a walk.|Have|Having|Had|Has|1|Hành động xảy ra trước (cùng chủ ngữ) → Having + V3.
+____ in plain English, the guide is easy to follow.|Write|Writing|Written|Wrote|2|Mang nghĩa bị động ("được viết") → Written.
+____ through the old quarter, we discovered a cozy cafe.|Walk|Walked|Walking|Walks|2|Mang nghĩa chủ động diễn ra song song → Walking.
+Having ____ the feedback, we updated the design.|review|reviewing|reviewed|reviews|2|Sau "Having" dùng V3/ed → reviewed.
+____ by the warm welcome, the visitors smiled.|Touch|Touching|Touched|Touches|2|Mang nghĩa bị động ("được làm xúc động") → Touched.`
+        },
+        {
+          id: 'gram-C1-5', step: 33, title: 'Khuyết thiếu suy đoán quá khứ', sub: 'must / might / can’t / should + have + V3',
+          formula: '• must have V3 (chắc hẳn đã)\n• can’t / couldn’t have V3 (chắc chắn không thể đã)\n• might / could have V3 (có lẽ đã)\n• should have V3 (lẽ ra nên làm nhưng đã không làm)',
+          usage: 'Suy đoán logic hoặc bày tỏ sự tiếc nuối/phê bình về một sự việc trong quá khứ',
+          signal: 'must have forgotten | should have booked',
+          ex: `The streets are wet; it must have rained overnight.|Đường ướt hết; chắc hẳn đêm qua trời đã mưa.
+We should have booked the train tickets earlier.|Lẽ ra chúng ta nên đặt vé tàu sớm hơn.
+He can't have left yet; his helmet is still here.|Chắc chắn anh ấy chưa về đâu; mũ bảo hiểm vẫn ở đây.`,
+          q: `Her phone is off; she ____ have boarded the plane.|must|can't|shouldn't|wouldn't|0|Suy đoán chắc chắn về quá khứ → must have + V3.
+You ____ have told me earlier so I could help!|must|can't|should|might not|2|Trách nhẹ / lẽ ra nên làm trong quá khứ → should have.
+He ____ have written that email; he was on a flight.|must|can't|should|may|1|Chắc chắn không thể đã làm → can't have.
+I am not sure, but I ____ have left my keys at work.|must|can't|might|should|2|Suy đoán không chắc chắn ("not sure") → might have.
+They must have ____ the wrong turn back there.|take|took|taken|taking|2|Sau "must have" dùng V3 của "take" → taken.`
+        }
+      ],
+      C2: [
+        {
+          id: 'gram-C2-1', step: 34, title: 'Đảo ngữ trong câu điều kiện', sub: 'Should / Were / Had (Bỏ If)',
+          formula: '• Loại 1: Should + S + V-inf, ...\n• Loại 2: Were + S + (to V-inf), ...\n• Loại 3: Had + S + V3/ed, ...',
+          usage: 'Bỏ "If" và đảo trợ động từ lên đầu câu để tăng độ trang trọng trong văn bản pháp lý, kinh doanh và học thuật',
+          signal: 'Should you need... | Were we to expand... | Had they known...',
+          ex: `Should you need any assistance, please contact us.|Nếu quý khách cần bất kỳ hỗ trợ nào, vui lòng liên hệ.
+Were we to scale faster, we would need more staff.|Nếu chúng ta mở rộng nhanh hơn, ta sẽ cần thêm nhân sự.
+Had we calibrated the metrics earlier, errors would be minimal.|Giá như ta hiệu chỉnh chỉ số sớm hơn, sai sót đã rất nhỏ.`,
+          q: `____ you have any further questions, feel free to email.|If|Should|Were|Had|1|Đảo ngữ điều kiện Loại 1 bỏ "If" → Should + S + V-inf.
+____ I to accept the role, I would relocate in May.|Should|Were|Had|Did|1|Đảo ngữ điều kiện Loại 2 → Were + S + to V.
+____ they acted sooner, the delay would have been avoided.|Should|Were|Had|Did|2|Đảo ngữ điều kiện Loại 3 → Had + S + V3.
+Were the proposal ____ approved, work would begin promptly.|be|to be|being|been|1|Cấu trúc đảo ngữ Loại 2 bị động: Were + S + to be + V3.
+____ it not for her guidance, we would be lost now.|Should|Were|Had|Was|1|Cụm cố định đảo ngữ Loại 2: Were it not for...`
+        },
+        {
+          id: 'gram-C2-2', step: 35, title: 'Lược bỏ & Thay thế tự nhiên', sub: 'Ellipsis & Substitution (so / not / do / one)',
+          formula: '• Thay thế mệnh đề: I hope so / I am afraid not\n• Thay thế động từ: She works harder than I do\n• Lược bỏ sau to: I wanted to go, but I didn’t have time to.',
+          usage: 'Tránh lặp từ rườm rà, giúp lời nói và bài viết tự nhiên như người bản xứ trình độ C2',
+          signal: 'think so | hope not | the blue one | neither do I',
+          ex: `Will the flight be on time? — I certainly hope so.|Chuyến bay có đúng giờ không? — Tôi chắc chắn hy vọng vậy.
+I preferred the ceramic cup to the plastic one.|Tôi thích chiếc cốc gốm hơn chiếc bằng nhựa.
+She asked me to join, and I would love to.|Cô ấy mời tôi tham gia, và tôi rất muốn.`,
+          q: `"Will the storm reach the coast?" — "I am afraid ____."|no|not|so not|don't|1|Phủ định thay thế mệnh đề sau "afraid" dùng "not".
+I lost my old charger, so I bought a new ____.|it|one|that|this|1|Thay thế danh từ đếm được số ít không xác định → one.
+She speaks much more concisely than I ____.|am|have|do|did|2|Thay thế động từ thường Hiện tại đơn ("speaks") → do.
+"Are we still meeting at four?" — "I believe ____."|yes|so|it|that|1|Khẳng định thay thế mệnh đề sau "believe" → so.
+He wanted to attend the seminar, but he wasn't able ____.|for|to|so|do|1|Lược bỏ động từ sau "to" → able to.`
+        },
+        {
+          id: 'gram-C2-3', step: 36, title: 'Cấu trúc nhượng bộ nâng cao', sub: 'Albeit / Notwithstanding / Much as / Adj + though',
+          formula: '• Albeit + Adj / Cụm từ (mặc dù)\n• Notwithstanding + N (bất chấp)\n• Much as + S + V (dù rất...) | Adj + as/though + S + V',
+          usage: 'Diễn đạt sự tương phản, nhượng bộ tinh tế trong bài luận và phát biểu cấp cao',
+          signal: 'Compelling though it seems... | Much as I admire...',
+          ex: `The report was concise, albeit thorough.|Bản báo cáo ngắn gọn, mặc dù rất kỹ lưỡng.
+Much as we admire the plan, the budget is tight.|Dù rất ngưỡng mộ kế hoạch đó, ngân sách vẫn còn eo hẹp.
+Notwithstanding the delay, the launch succeeded.|Bất chấp sự chậm trễ, buổi ra mắt vẫn thành công.`,
+          q: `The solution is effective, ____ slightly costly.|although|albeit|despite|however|1|"albeit" đi trực tiếp với tính từ/cụm ngắn không cần S+V.
+____ as I respect his view, I cannot endorse it.|Many|Much|Very|Even|1|Cấu trúc nhượng bộ cố định: Much as + S + V.
+Compelling ____ the theory appears, data is scarce.|although|despite|though|however|2|Đảo tính từ lên trước "though/as": Adj + though + S + V.
+____ these minor flaws, the study breaks new ground.|Although|Notwithstanding|Albeit|Even|1|"Notwithstanding" + cụm danh từ = Bất chấp.
+Hard ____ she tried, the file would not open.|though|although|despite|whereas|0|Cấu trúc đảo trạng từ: Adv + as/though + S + V.`
+        },
+        {
+          id: 'gram-C2-4', step: 37, title: 'Nhấn mạnh & Sắc thái học thuật', sub: 'Fronting & Hedging',
+          formula: '• Fronting (Đưa lên đầu câu): Crucial to our success is...\n• Hedging (Rào đón học thuật): It appears that / tends to / One might cautiously infer...',
+          usage: 'Fronting tạo điểm nhấn tu từ mạnh mẽ; Hedging giúp lập luận học thuật khách quan, tránh khẳng định cực đoan',
+          signal: 'tends to | arguably | would appear to | Crucial to... is...',
+          ex: `Central to the debate is the question of privacy.|Trọng tâm của cuộc tranh luận là vấn đề quyền riêng tư.
+One might cautiously infer that habits drive mastery.|Người ta có thể thận trọng suy luận rằng thói quen tạo nên sự tinh thông.
+This approach tends to yield more resilient results.|Cách tiếp cận này có xu hướng mang lại kết quả bền vững hơn.`,
+          q: `Central to our strategy ____ long-term trust.|are|is|were|be|1|Chủ ngữ thật đứng sau là "long-term trust" (số ít) → is.
+The data ____ to suggest a gradual shift in habits.|tends|must|always|proves|0|Rào đón học thuật nhẹ nhàng → tends to suggest.
+One might cautiously ____ that early training helps.|infer|demand|force|insist|0|Cụm học thuật chuẩn: cautiously infer (thận trọng suy luận).
+Equally important ____ the voices of local residents.|is|was|are|be|2|Chủ ngữ thật là "the voices" (số nhiều) → are.
+It would ____ that both factors play a joint role.|appear|appearing|appeared|appears|0|Sau "would" dùng nguyên mẫu → appear.`
+        }
+      ]
+    };
+
+    /* =========================================================================
+       KHO LƯU TRỮ BỀN VỮNG (INDEXEDDB + DỰ PHÒNG TỰ ĐỘNG)
+       ========================================================================= */
+    const DB_NAME = 'cefr5000_vault_v1';
+    const DB_VERSION = 1;
+    const STORE_WORDS = 'words';
+    const STORE_META = 'meta';
+    const LS_FALLBACK_KEY = 'cefr5000_fallback_v1';
+
+    let dbInstance = null;
+    let useFallbackStorage = false;
+
+    const DEFAULT_PROGRESS = {
+      activeLevel: 'A1',
+      activeTab: 'vocab',
+      direction: 'en-vi',
+      autoAudio: true,
+      xp: 0,
+      streak: 0,
+      bestStreak: 0,
+      totalCorrect: 0,
+      totalAnswered: 0,
+      completed: {}
+    };
+
+    let progress = { ...DEFAULT_PROGRESS, completed: {} };
+    let vocabByLevel = { A1: [], A2: [], B1: [], B2: [], C1: [], C2: [] };
+    let commData = {};
+    let grammarData = {};
+
+    function normalizeWordKey(level, word) {
+      return `${level}::${String(word || '').trim().toLowerCase()}`;
+    }
+
+    function parseSeedVocab() {
+      const result = [];
+      LEVELS.forEach(lvl => {
+        const lines = (SEED_VOCAB_RAW[lvl] || '').trim().split('\n');
+        lines.forEach(line => {
+          const [word, ipa, pos, meaning, example] = line.split('|');
+          if (!word) return;
+          result.push({
+            key: normalizeWordKey(lvl, word),
+            level: lvl,
+            word: word.trim(),
+            ipa: (ipa || '').trim(),
+            pos: (pos || '').trim(),
+            meaning: (meaning || '').trim(),
+            example: (example || '').trim(),
+            seed: true
+          });
+        });
+      });
+      return result;
+    }
+
+    function parseCommAndGrammar() {
+      LEVELS.forEach(lvl => {
+        commData[lvl] = (COMM_RAW[lvl] || []).map(d => ({
+          id: d.id, day: d.day, level: lvl, title: d.title,
+          sentences: d.raw.trim().split('\n').map(line => {
+            const [en, vi] = line.split('|');
+            return { en: (en || '').trim(), vi: (vi || '').trim() };
+          })
+        }));
+
+        grammarData[lvl] = (GRAMMAR_RAW[lvl] || []).map(g => ({
+          id: g.id, step: g.step, level: lvl, title: g.title, sub: g.sub,
+          formula: g.formula,
+          usages: g.usage.split('|'),
+          signal: g.signal,
+          examples: g.ex.trim().split('\n').map(line => {
+            const [en, vi] = line.split('|');
+            return { en: (en || '').trim(), vi: (vi || '').trim() };
+          }),
+          quiz: g.q.trim().split('\n').map(line => {
+            const p = line.split('|');
+            return { q: p[0], opts: [p[1], p[2], p[3], p[4]], ans: parseInt(p[5], 10), exp: p[6] };
+          })
+        }));
+      });
+    }
+
+    function openVault() {
+      return new Promise(resolve => {
+        if (!('indexedDB' in window)) {
+          useFallbackStorage = true;
+          return resolve(null);
+        }
+        try {
+          const req = indexedDB.open(DB_NAME, DB_VERSION);
+          req.onupgradeneeded = e => {
+            const db = e.target.result;
+            if (!db.objectStoreNames.contains(STORE_WORDS)) {
+              db.createObjectStore(STORE_WORDS, { keyPath: 'key' });
+            }
+            if (!db.objectStoreNames.contains(STORE_META)) {
+              db.createObjectStore(STORE_META, { keyPath: 'id' });
+            }
+          };
+          req.onsuccess = e => {
+            dbInstance = e.target.result;
+            resolve(dbInstance);
+          };
+          req.onerror = () => {
+            useFallbackStorage = true;
+            resolve(null);
+          };
+        } catch (err) {
+          useFallbackStorage = true;
+          resolve(null);
+        }
+      });
+    }
+
+    function idbGetAllWords() {
+      return new Promise(resolve => {
+        if (!dbInstance) return resolve([]);
+        try {
+          const tx = dbInstance.transaction(STORE_WORDS, 'readonly');
+          const req = tx.objectStore(STORE_WORDS).getAll();
+          req.onsuccess = () => resolve(req.result || []);
+          req.onerror = () => resolve([]);
+        } catch (e) { resolve([]); }
+      });
+    }
+
+    function idbPutWords(items) {
+      return new Promise(resolve => {
+        if (!dbInstance || !items.length) return resolve();
+        try {
+          const tx = dbInstance.transaction(STORE_WORDS, 'readwrite');
+          const store = tx.objectStore(STORE_WORDS);
+          items.forEach(it => store.put(it));
+          tx.oncomplete = () => resolve();
+          tx.onerror = () => resolve();
+        } catch (e) { resolve(); }
+      });
+    }
+
+    function idbGetMeta(id) {
+      return new Promise(resolve => {
+        if (!dbInstance) return resolve(null);
+        try {
+          const tx = dbInstance.transaction(STORE_META, 'readonly');
+          const req = tx.objectStore(STORE_META).get(id);
+          req.onsuccess = () => resolve(req.result ? req.result.value : null);
+          req.onerror = () => resolve(null);
+        } catch (e) { resolve(null); }
+      });
+    }
+
+    function idbPutMeta(id, value) {
+      return new Promise(resolve => {
+        if (!dbInstance) return resolve();
+        try {
+          const tx = dbInstance.transaction(STORE_META, 'readwrite');
+          tx.objectStore(STORE_META).put({ id, value });
+          tx.oncomplete = () => resolve();
+          tx.onerror = () => resolve();
+        } catch (e) { resolve(); }
+      });
+    }
+
+    function rebuildVocabIndex(allWords) {
+      const grouped = { A1: [], A2: [], B1: [], B2: [], C1: [], C2: [] };
+      allWords.forEach(w => {
+        const lvl = LEVELS.includes(w.level) ? w.level : 'A1';
+        grouped[lvl].push(w);
+      });
+      vocabByLevel = grouped;
+    }
+
+    function getAllWordsFlat() {
+      return LEVELS.flatMap(l => vocabByLevel[l] || []);
+    }
+
+    function getTotalWordCount() {
+      return LEVELS.reduce((sum, l) => sum + (vocabByLevel[l]?.length || 0), 0);
+    }
+
+    async function saveProgress() {
+      if (useFallbackStorage) {
+        try {
+          const payload = { progress, words: getAllWordsFlat() };
+          localStorage.setItem(LS_FALLBACK_KEY, JSON.stringify(payload));
+        } catch (e) {}
+      } else {
+        await idbPutMeta('progress', progress);
+      }
+    }
+
+    async function addWordsToVault(newItems) {
+      const existingKeys = new Set(getAllWordsFlat().map(w => w.key));
+      const toInsert = [];
+      let skipped = 0;
+
+      newItems.forEach(raw => {
+        const lvl = LEVELS.includes(raw.level) ? raw.level : 'A1';
+        const word = String(raw.word || '').trim();
+        const meaning = String(raw.meaning || '').trim();
+        if (!word || !meaning) return;
+        const key = normalizeWordKey(lvl, word);
+        if (existingKeys.has(key)) {
+          skipped += 1;
+          return;
+        }
+        existingKeys.add(key);
+        toInsert.push({
+          key,
+          level: lvl,
+          word,
+          ipa: String(raw.ipa || '').trim(),
+          pos: String(raw.pos || '').trim(),
+          meaning,
+          example: String(raw.example || '').trim()
+        });
+      });
+
+      if (toInsert.length > 0) {
+        toInsert.forEach(it => vocabByLevel[it.level].push(it));
+        if (useFallbackStorage) {
+          await saveProgress();
+        } else {
+          await idbPutWords(toInsert);
+        }
+      }
+      return { added: toInsert.length, skipped };
+    }
+
+    async function initAppStorage() {
+      parseCommAndGrammar();
+      await openVault();
+      const seedWords = parseSeedVocab();
+
+      if (useFallbackStorage) {
+        try {
+          const saved = JSON.parse(localStorage.getItem(LS_FALLBACK_KEY) || 'null');
+          if (saved && saved.progress) {
+            progress = { ...DEFAULT_PROGRESS, ...saved.progress, completed: saved.progress.completed || {} };
+          }
+          const map = new Map();
+          seedWords.forEach(w => map.set(w.key, w));
+          if (saved && Array.isArray(saved.words)) {
+            saved.words.forEach(w => map.set(w.key, w));
+          }
+          rebuildVocabIndex(Array.from(map.values()));
+        } catch (e) {
+          rebuildVocabIndex(seedWords);
+        }
+      } else {
+        const savedProg = await idbGetMeta('progress');
+        if (savedProg) {
+          progress = { ...DEFAULT_PROGRESS, ...savedProg, completed: savedProg.completed || {} };
+        }
+        const storedWords = await idbGetAllWords();
+        if (!storedWords.length) {
+          await idbPutWords(seedWords);
+          rebuildVocabIndex(seedWords);
+        } else {
+          const map = new Map();
+          storedWords.forEach(w => map.set(w.key, w));
+          const missingSeeds = seedWords.filter(w => !map.has(w.key));
+          if (missingSeeds.length) {
+            await idbPutWords(missingSeeds);
+            missingSeeds.forEach(w => map.set(w.key, w));
+          }
+          rebuildVocabIndex(Array.from(map.values()));
+        }
+      }
+
+      updateScoreboard();
+      updateHeaderControls();
+      renderMain();
+    }
+
+    /* =========================================================================
+       PHÁT ÂM GIỌNG ANH–MỸ (en-US)
+       ========================================================================= */
+    let preferredUSVoice = null;
+
+    function initUSVoice() {
+      if (!('speechSynthesis' in window)) return;
+      const voices = window.speechSynthesis.getVoices() || [];
+      const usVoices = voices.filter(v => v.lang && v.lang.toLowerCase().startsWith('en-us'));
+      preferredUSVoice =
+        usVoices.find(v => /google us english|samantha|aria|jenny|natural/i.test(v.name)) ||
+        usVoices[0] ||
+        voices.find(v => v.lang && v.lang.toLowerCase().startsWith('en')) ||
+        null;
+    }
+
+    if ('speechSynthesis' in window) {
+      initUSVoice();
+      window.speechSynthesis.onvoiceschanged = initUSVoice;
+    }
+
+    function speakUS(text, rate = 1.0) {
+      if (!('speechSynthesis' in window) || !text) return;
+      try {
+        window.speechSynthesis.cancel();
+        const u = new SpeechSynthesisUtterance(text);
+        u.lang = 'en-US';
+        u.rate = rate;
+        if (preferredUSVoice) u.voice = preferredUSVoice;
+        window.speechSynthesis.speak(u);
+      } catch (e) {}
+    }
+
+    function escAttr(str) {
+      return String(str || '').replace(/\\/g, '\\\\').replace(/'/g, "\\'").replace(/"/g, '&quot;');
+    }
+
+    function escHtml(str) {
+      return String(str || '')
+        .replace(/&/g, '&amp;')
+        .replace(/</g, '&lt;')
+        .replace(/>/g, '&gt;');
+    }
+
+    /* =========================================================================
+       THÔNG BÁO NỔI (NẰM BÊN PHẢI VÙNG 44PX)
+       ========================================================================= */
+    let toastTimer = null;
+    function showToast(msg) {
+      const wrap = document.getElementById('toast-wrap');
+      if (!wrap) return;
+      wrap.classList.remove('hidden');
+      wrap.innerHTML = `
+        <div class="bg-[#1E293B] text-white text-xs font-semibold px-4 py-2.5 rounded-2xl shadow-lg max-w-[340px] text-center">
+          ${escHtml(msg)}
+        </div>
+      `;
+      if (toastTimer) clearTimeout(toastTimer);
+      toastTimer = setTimeout(() => {
+        wrap.classList.add('hidden');
+        wrap.innerHTML = '';
+      }, 2400);
+    }
+
+    /* =========================================================================
+       CẬP NHẬT BẢNG ĐIỂM 44PX & THANH ĐIỀU KHIỂN
+       ========================================================================= */
+    function formatCompactVocab(n) {
+      if (n >= 1000) return (n / 1000).toFixed(1).replace(/\.0$/, '') + 'k/5k';
+      return `${n}/5k`;
+    }
+
+    function updateScoreboard(popId = null) {
+      const totalWords = getTotalWordCount();
+      const doneCount = Object.keys(progress.completed).length;
+      const acc = progress.totalAnswered > 0
+        ? Math.round((progress.totalCorrect / progress.totalAnswered) * 100)
+        : 0;
+
+      document.getElementById('sb-cefr').textContent = progress.activeLevel;
+      document.getElementById('sb-vocab').textContent = formatCompactVocab(totalWords);
+      document.getElementById('sb-xp').textContent = progress.xp;
+      document.getElementById('sb-streak').textContent = progress.streak;
+      document.getElementById('sb-done').textContent = doneCount;
+      document.getElementById('sb-acc').textContent = acc + '%';
+
+      const hdrBadge = document.getElementById('hdr-total-badge');
+      if (hdrBadge) hdrBadge.textContent = `${totalWords.toLocaleString('vi-VN')} / 5.000 từ`;
+
+      if (popId) {
+        const el = document.getElementById(popId);
+        if (el) {
+          el.classList.remove('score-pop');
+          void el.offsetWidth;
+          el.classList.add('score-pop');
+        }
+      }
+    }
+
+    function updateHeaderControls() {
+      const bar = document.getElementById('level-bar');
+      if (bar) {
+        bar.innerHTML = LEVELS.map(lvl => {
+          const active = progress.activeLevel === lvl;
+          const cnt = (vocabByLevel[lvl] || []).length;
+          const target = TARGET_COUNTS[lvl];
+          return `
+            <button onclick="switchLevel('${lvl}')" class="py-1 px-0.5 rounded-xl transition-all flex flex-col items-center leading-tight ${
+              active
+                ? 'bg-[#1E6B52] text-white shadow-sm'
+                : 'bg-white text-[#1E293B] border border-[#E5E0D5]'
+            }">
+              <span class="text-[10px] font-extrabold">${lvl}</span>
+              <span class="text-[8px] font-semibold ${active ? 'text-emerald-100' : 'text-slate-500'}">${cnt}/${target}</span>
+            </button>
+          `;
+        }).join('');
+      }
+
+      ['vocab', 'comm', 'grammar'].forEach(t => {
+        const btn = document.getElementById('tab-' + t);
+        if (!btn) return;
+        btn.className = progress.activeTab === t
+          ? 'py-1.5 px-1 rounded-lg text-[10px] font-bold bg-[#1E6B52] text-white shadow-sm transition-all'
+          : 'py-1.5 px-1 rounded-lg text-[10px] font-bold text-slate-600 hover:bg-[#F7F5EE] transition-all';
+      });
+
+      const dirBtn = document.getElementById('dir-toggle-btn');
+      if (dirBtn) {
+        dirBtn.textContent = progress.direction === 'en-vi' ? 'Anh → Việt' : 'Việt → Anh';
+      }
+    }
+
+    function switchLevel(lvl) {
+      if (!LEVELS.includes(lvl)) return;
+      progress.activeLevel = lvl;
+      saveProgress();
+      updateScoreboard();
+      updateHeaderControls();
+      renderMain();
+      window.scrollTo({ top: 0, behavior: 'smooth' });
+    }
+
+    function switchTab(tab) {
+      progress.activeTab = tab;
+      saveProgress();
+      updateHeaderControls();
+      renderMain();
+    }
+
+    function toggleDirection() {
+      progress.direction = progress.direction === 'en-vi' ? 'vi-en' : 'en-vi';
+      saveProgress();
+      updateHeaderControls();
+      renderMain();
+    }
+
+    /* =========================================================================
+       CHIA TỪ VỰNG THEO NGÀY (15 TỪ/NGÀY) & CON ĐƯỜNG HỌC TẬP TỪ TRÊN XUỐNG
+       ========================================================================= */
+    function getDailyVocabLessons(lvl) {
+      const list = vocabByLevel[lvl] || [];
+      const days = [];
+      for (let i = 0; i < list.length; i += WORDS_PER_DAY) {
+        const dayNum = Math.floor(i / WORDS_PER_DAY) + 1;
+        const slice = list.slice(i, i + WORDS_PER_DAY);
+        days.push({
+          id: `vocab-${lvl}-${dayNum}`,
+          day: dayNum,
+          level: lvl,
+          title: `Bộ từ Ngày ${dayNum}`,
+          preview: slice.slice(0, 3).map(w => w.word).join(', '),
+          words: slice
+        });
+      }
+      return days;
+    }
+
+    function renderPathList(items, type) {
+      const firstUnfinishedIdx = items.findIndex(it => !progress.completed[it.id]);
+      const lvl = progress.activeLevel;
+
+      let html = '<div class="relative flex flex-col items-center py-1">';
+      items.forEach((item, idx) => {
+        const isDone = !!progress.completed[item.id];
+        const isNext = idx === firstUnfinishedIdx;
+
+        let numText = '', topTag = '', subText = '', clickFn = '';
+        if (type === 'vocab') {
+          numText = item.day;
+          topTag = `Ngày ${item.day} • ${lvl}`;
+          subText = `${item.words.length} từ (${item.preview}...)`;
+          clickFn = `openVocabModal('${item.id}')`;
+        } else if (type === 'comm') {
+          numText = item.day;
+          topTag = `Ngày ${item.day} • ${lvl}`;
+          subText = `${item.sentences.length} mẫu câu • 20 giây/câu`;
+          clickFn = `openCommModal('${item.id}')`;
+        } else {
+          numText = item.step;
+          topTag = `Bài ${item.step} • ${lvl}`;
+          subText = `${item.sub} • 5 câu luyện`;
+          clickFn = `openGrammarModal('${item.id}')`;
+        }
+
+        const cardStyle = isDone
+          ? 'border-[#A7D7C5] bg-[#E6F4EE]/70'
+          : isNext
+            ? 'border-[#D97706] bg-white ring-2 ring-amber-200/70'
+            : 'border-[#E5E0D5] bg-white';
+
+        const circleStyle = isDone
+          ? 'bg-[#1E6B52] text-white border-[#A7D7C5]'
+          : isNext
+            ? 'bg-[#FEF3C7] text-[#B45309] border-[#F59E0B]'
+            : 'bg-[#F7F5EE] text-[#1E6B52] border-[#D5E6DE]';
+
+        html += `
+          <div class="w-full max-w-[390px] flex flex-col items-center">
+            <button onclick="${clickFn}" class="path-node-btn w-full p-2.5 rounded-2xl border ${cardStyle} shadow-sm flex items-center gap-3 text-left">
+              <div class="relative w-11 h-11 rounded-xl border-2 flex items-center justify-center shrink-0 ${circleStyle}">
+                ${isDone
+                  ? `<svg class="w-5 h-5" fill="none" stroke="currentColor" stroke-width="3" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" d="M5 13l4 4L19 7"/></svg>`
+                  : `<span class="text-sm font-extrabold">${numText}</span>`
+                }
+                ${isDone
+                  ? `<span class="absolute -top-1.5 -right-1.5 w-4 h-4 rounded-full bg-[#D97706] text-white flex items-center justify-center text-[9px] font-bold ring-2 ring-white">✓</span>`
+                  : ''
+                }
+              </div>
+
+              <div class="min-w-0 flex-1">
+                <div class="flex items-center gap-1.5">
+                  <span class="text-[10px] font-extrabold uppercase tracking-wide ${isDone ? 'text-[#1E6B52]' : 'text-[#D97706]'}">${topTag}</span>
+                  ${isDone ? '<span class="text-[10px] font-bold text-[#1E6B52]">• Đã xong</span>' : ''}
+                  ${isNext ? '<span class="text-[10px] font-bold text-[#B45309] bg-[#FEF3C7] px-1.5 rounded">Học tiếp</span>' : ''}
+                </div>
+                <div class="text-[13px] font-bold text-[#1E293B] truncate">${escHtml(item.title)}</div>
+                <div class="text-[11px] text-slate-500 truncate">${escHtml(subText)}</div>
+              </div>
+
+              <div class="w-7 h-7 rounded-xl flex items-center justify-center shrink-0 ${
+                isDone ? 'bg-[#DDF2E8] text-[#1E6B52]' : 'bg-[#F7F5EE] text-slate-400'
+              }">
+                <svg class="w-4 h-4" fill="none" stroke="currentColor" stroke-width="2.5" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" d="M9 5l7 7-7 7"/></svg>
+              </div>
+            </button>
+            ${idx < items.length - 1 ? `<div class="w-0.5 h-4 ${isDone ? 'bg-[#1E6B52]' : 'bg-[#D8D3C6]'}"></div>` : ''}
+          </div>
+        `;
+      });
+      html += '</div>';
+      return html;
+    }
+
+    function renderMain() {
+      const container = document.getElementById('main-content');
+      const lvl = progress.activeLevel;
+      const dirLabel = progress.direction === 'en-vi' ? 'Anh → Việt' : 'Việt → Anh';
+
+      if (progress.activeTab === 'vocab') {
+        const days = getDailyVocabLessons(lvl);
+        const curWords = (vocabByLevel[lvl] || []).length;
+        const target = TARGET_COUNTS[lvl];
+        const doneDays = days.filter(d => progress.completed[d.id]).length;
+        const fillPct = Math.min(100, Math.round((curWords / target) * 100));
+
+        container.innerHTML = `
+          <section class="bg-white rounded-2xl p-3 border border-[#E5E0D5] shadow-sm mb-2.5">
+            <div class="flex items-center justify-between mb-1.5">
+              <div>
+                <div class="text-xs font-extrabold text-[#1E293B]">Từ vựng ${lvl} (${curWords}/${target} từ)</div>
+                <div class="text-[11px] text-slate-500">Tự động chia ${WORDS_PER_DAY} từ/ngày • Đã học ${doneDays}/${days.length} ngày</div>
+              </div>
+              <button onclick="openImportModal('import')" class="px-2.5 py-1 rounded-xl bg-[#E6F4EE] text-[#1E6B52] text-[10px] font-extrabold shrink-0">
+                + Thêm từ ${lvl}
+              </button>
+            </div>
+            <div class="w-full h-2 bg-[#EFECE3] rounded-full overflow-hidden mb-1">
+              <div class="h-full bg-gradient-to-r from-[#1E6B52] to-[#D97706] rounded-full transition-all duration-500" style="width: ${fillPct}%"></div>
+            </div>
+            <div class="flex justify-between text-[10px] text-slate-500 font-medium">
+              <span>Phản xạ 10 giây/từ • Giọng Mỹ</span>
+              <span>Chiều: <strong class="text-[#1E6B52]">${dirLabel}</strong></span>
+            </div>
+          </section>
+          ${renderPathList(days, 'vocab')}
+        `;
+      } else if (progress.activeTab === 'comm') {
+        const list = commData[lvl] || [];
+        const done = list.filter(d => progress.completed[d.id]).length;
+        const pct = list.length ? Math.round((done / list.length) * 100) : 0;
+
+        container.innerHTML = `
+          <section class="bg-white rounded-2xl p-3 border border-[#E5E0D5] shadow-sm mb-2.5">
+            <div class="flex items-center justify-between mb-1.5">
+              <div>
+                <div class="text-xs font-extrabold text-[#1E293B]">Giao tiếp phản xạ ${lvl}</div>
+                <div class="text-[11px] text-slate-500">${list.length * 10} mẫu câu thực tế • 20 giây/câu</div>
+              </div>
+              <span class="text-xs font-extrabold text-[#1E6B52]">${done}/${list.length} ngày</span>
+            </div>
+            <div class="w-full h-2 bg-[#EFECE3] rounded-full overflow-hidden mb-1">
+              <div class="h-full bg-gradient-to-r from-[#1E6B52] to-[#D97706] rounded-full transition-all duration-500" style="width: ${pct}%"></div>
+            </div>
+            <div class="flex justify-between text-[10px] text-slate-500 font-medium">
+              <span>Nghe chuẩn 1.0x & chậm 0.75x</span>
+              <span>Chiều: <strong class="text-[#1E6B52]">${dirLabel}</strong></span>
+            </div>
+          </section>
+          ${renderPathList(list, 'comm')}
+        `;
+      } else {
+        const list = grammarData[lvl] || [];
+        const done = list.filter(g => progress.completed[g.id]).length;
+        const pct = list.length ? Math.round((done / list.length) * 100) : 0;
+
+        container.innerHTML = `
+          <section class="bg-white rounded-2xl p-3 border border-[#E5E0D5] shadow-sm mb-2.5">
+            <div class="flex items-center justify-between mb-1.5">
+              <div>
+                <div class="text-xs font-extrabold text-[#1E293B]">Ngữ pháp ${lvl} (Tách riêng từng thì)</div>
+                <div class="text-[11px] text-slate-500">${list.length} bài độc lập • Lý thuyết + 5 câu luyện</div>
+              </div>
+              <span class="text-xs font-extrabold text-[#1E6B52]">${done}/${list.length} bài</span>
+            </div>
+            <div class="w-full h-2 bg-[#EFECE3] rounded-full overflow-hidden mb-1">
+              <div class="h-full bg-gradient-to-r from-[#1E6B52] to-[#D97706] rounded-full transition-all duration-500" style="width: ${pct}%"></div>
+            </div>
+            <div class="text-[10px] text-slate-500 font-medium">
+              Trọn bộ 37 bài A1–C2 tách riêng đủ 13 thì tiếng Anh • 20 giây/câu.
+            </div>
+          </section>
+          ${renderPathList(list, 'grammar')}
+        `;
+      }
+    }
+
+    /* =========================================================================
+       TIỆN ÍCH HỘP THOẠI & ĐẾM NGƯỢC
+       ========================================================================= */
+    let activeTimer = null;
+
+    function clearActiveTimer() {
+      if (activeTimer) {
+        clearInterval(activeTimer);
+        activeTimer = null;
+      }
+    }
+
+    function closeModal() {
+      clearActiveTimer();
+      if ('speechSynthesis' in window) window.speechSynthesis.cancel();
+      const root = document.getElementById('modal-root');
+      root.classList.add('hidden');
+      root.innerHTML = '';
+    }
+
+    function showModalHtml(innerHtml) {
+      const root = document.getElementById('modal-root');
+      root.classList.remove('hidden');
+      root.innerHTML = `<div class="safe-overlay" onclick="if(event.target===this) closeModal()">${innerHtml}</div>`;
+    }
+
+    function shuffle(arr) {
+      const copy = [...arr];
+      for (let i = copy.length - 1; i > 0; i--) {
+        const j = Math.floor(Math.random() * (i + 1));
+        [copy[i], copy[j]] = [copy[j], copy[i]];
+      }
+      return copy;
+    }
+
+    function startCountdown(seconds, onTimeout, isPausedFn = null) {
+      clearActiveTimer();
+      let remaining = seconds;
+      activeTimer = setInterval(() => {
+        if (isPausedFn && isPausedFn()) return;
+        remaining = Math.max(0, +(remaining - 0.1).toFixed(1));
+        const label = document.getElementById('timer-label');
+        const bar = document.getElementById('timer-bar');
+        if (label) label.textContent = remaining.toFixed(1) + 's';
+        if (bar) {
+          const pct = (remaining / seconds) * 100;
+          bar.style.width = pct + '%';
+          if (pct < 25) bar.style.backgroundColor = '#DC2626';
+        }
+        if (remaining <= 0) {
+          clearActiveTimer();
+          onTimeout();
+        }
+      }, 100);
+    }
+
+    /* =========================================================================
+       PHẦN 1: LUYỆN TỪ VỰNG (XEM TRƯỚC + TRẮC NGHIỆM NHANH + TỰ NHỚ LẬT ĐÁP ÁN)
+       ========================================================================= */
+    let vocabSession = null;
+
+    function openVocabModal(dayId) {
+      const days = getDailyVocabLessons(progress.activeLevel);
+      const dayObj = days.find(d => d.id === dayId);
+      if (!dayObj) return;
+      vocabSession = {
+        level: progress.activeLevel,
+        dayObj,
+        mode: 'preview', // preview | quiz | flip | done
+        index: 0,
+        items: shuffle(dayObj.words),
+        correctInSession: 0,
+        locked: false,
+        paused: false,
+        revealed: false,
+        maxTime: 10
+      };
+      renderVocabModal();
+    }
+
+    function switchVocabMode(mode) {
+      clearActiveTimer();
+      vocabSession.mode = mode;
+      vocabSession.index = 0;
+      vocabSession.items = shuffle(vocabSession.dayObj.words);
+      vocabSession.correctInSession = 0;
+      vocabSession.locked = false;
+      vocabSession.paused = false;
+      vocabSession.revealed = false;
+      renderVocabModal();
+    }
+
+    function toggleVocabPause() {
+      if (!vocabSession || vocabSession.locked) return;
+      vocabSession.paused = !vocabSession.paused;
+      const btn = document.getElementById('vocab-pause-btn');
+      if (btn) btn.textContent = vocabSession.paused ? '▶ Tiếp tục' : '⏸ Tạm dừng';
+    }
+
+    function renderVocabModal() {
+      clearActiveTimer();
+      const s = vocabSession;
+      const d = s.dayObj;
+      let bodyHtml = '';
+
+      if (s.mode === 'preview') {
+        bodyHtml = `
+          <div class="p-3.5 flex-1 overflow-y-auto custom-scroll space-y-2">
+            ${d.words.map((w, idx) => `
+              <div class="bg-[#F7F5EE] border border-[#E5E0D5] rounded-2xl p-3">
+                <div class="flex items-start justify-between gap-2">
+                  <div class="min-w-0">
+                    <div class="flex items-center gap-1.5 flex-wrap">
+                      <span class="text-[11px] font-bold text-slate-400">${idx + 1}.</span>
+                      <span class="text-sm font-extrabold text-[#1E293B]">${escHtml(w.word)}</span>
+                      ${w.pos ? `<span class="px-1.5 py-0.5 rounded bg-[#E6F4EE] text-[#1E6B52] text-[10px] font-bold">${escHtml(w.pos)}</span>` : ''}
+                    </div>
+                    ${w.ipa ? `<div class="text-[11px] text-slate-500 mt-0.5">${escHtml(w.ipa)}</div>` : ''}
+                    <div class="text-xs font-bold text-[#1E6B52] mt-1">${escHtml(w.meaning)}</div>
+                  </div>
+                  <button onclick="speakUS('${escAttr(w.word)}', 1.0)" class="px-2.5 py-1.5 rounded-xl bg-white border border-[#E5E0D5] text-[#1E6B52] text-[11px] font-bold shrink-0">
+                    🔊 Nghe
+                  </button>
+                </div>
+                ${w.example ? `
+                  <div class="mt-2 pt-2 border-t border-[#E5E0D5] flex items-start justify-between gap-2">
+                    <div class="text-[11px] text-[#1E293B] leading-relaxed">"${escHtml(w.example)}"</div>
+                    <button onclick="speakUS('${escAttr(w.example)}', 0.95)" class="px-2 py-1 rounded-lg bg-[#E6F4EE] text-[#1E6B52] text-[10px] font-bold shrink-0">
+                      Câu
+                    </button>
+                  </div>
+                ` : ''}
+              </div>
+            `).join('')}
+          </div>
+          <div class="p-3 border-t border-[#E5E0D5] bg-white grid grid-cols-2 gap-2">
+            <button onclick="switchVocabMode('quiz')" class="py-2.5 rounded-xl bg-[#1E6B52] text-white font-bold text-xs shadow-sm">Trắc nghiệm nhanh</button>
+            <button onclick="switchVocabMode('flip')" class="py-2.5 rounded-xl bg-[#E6F4EE] text-[#1E6B52] font-bold text-xs">Tự nhớ & Lật đáp án</button>
+          </div>
+        `;
+      } else if (s.mode === 'quiz' || s.mode === 'flip') {
+        const cur = s.items[s.index];
+        const isEnVi = progress.direction === 'en-vi';
+        const promptText = isEnVi ? cur.word : cur.meaning;
+        const correctText = isEnVi ? cur.meaning : cur.word;
+
+        const pool = getAllWordsFlat().filter(x => x.word !== cur.word && x.meaning !== cur.meaning);
+        const distractors = shuffle(pool).slice(0, 3).map(x => isEnVi ? x.meaning : x.word);
+        s.currentOptions = shuffle([correctText, ...distractors]);
+        s.correctText = correctText;
+        s.locked = false;
+        s.paused = false;
+        s.revealed = false;
+
+        if (progress.autoAudio && isEnVi) speakUS(cur.word, 1.0);
+
+        bodyHtml = `
+          <div class="p-4 flex-1 overflow-y-auto custom-scroll">
+            <div class="flex items-center justify-between text-xs font-bold mb-1.5">
+              <span class="text-slate-500">Từ ${s.index + 1} / ${s.items.length}</span>
+              <div class="flex items-center gap-2">
+                <button id="vocab-pause-btn" onclick="toggleVocabPause()" class="px-2 py-0.5 rounded-lg bg-[#F7F5EE] border border-[#E5E0D5] text-slate-600 text-[11px] font-bold">⏸ Tạm dừng</button>
+                <span id="timer-label" class="text-[#1E6B52] font-extrabold min-w-[34px] text-right">10.0s</span>
+              </div>
+            </div>
+            <div class="w-full h-2 bg-[#EFECE3] rounded-full overflow-hidden mb-3.5">
+              <div id="timer-bar" class="h-full bg-[#1E6B52] rounded-full transition-all duration-100" style="width: 100%"></div>
+            </div>
+
+            <div class="bg-[#F7F5EE] border border-[#E5E0D5] rounded-2xl p-4 text-center mb-3.5">
+              <div class="text-[10px] font-bold uppercase tracking-wider text-slate-500 mb-1">
+                ${isEnVi ? 'Phản xạ nghĩa tiếng Việt' : 'Phản xạ từ tiếng Anh'}
+              </div>
+              <div class="text-2xl font-extrabold text-[#1E293B] mb-1">${escHtml(promptText)}</div>
+              ${isEnVi && cur.ipa ? `<div class="text-xs text-slate-500 mb-2">${escHtml(cur.ipa)} ${cur.pos ? '(' + escHtml(cur.pos) + ')' : ''}</div>` : ''}
+              ${isEnVi ? `<button onclick="speakUS('${escAttr(cur.word)}', 1.0)" class="px-3 py-1 rounded-xl bg-white border border-[#E5E0D5] text-[#1E6B52] text-xs font-bold">🔊 Nghe lại</button>` : ''}
+            </div>
+
+            ${s.mode === 'quiz' ? `
+              <div class="grid grid-cols-1 gap-2">
+                ${s.currentOptions.map((opt, idx) => `
+                  <button id="opt-${idx}" onclick="answerVocabQuiz(${idx})" class="w-full p-3.5 rounded-2xl border-2 border-[#E5E0D5] bg-white text-left text-sm font-bold text-[#1E293B] hover:border-[#1E6B52] transition-all">
+                    ${escHtml(opt)}
+                  </button>
+                `).join('')}
+              </div>
+              <div id="quiz-feedback" class="mt-3 hidden rounded-2xl p-3 text-xs leading-relaxed"></div>
+              <div id="quiz-next-wrap" class="mt-2.5 hidden">
+                <button onclick="nextVocabWord()" class="w-full py-2.5 rounded-xl bg-[#1E293B] text-white font-bold text-xs">
+                  ${s.index < s.items.length - 1 ? 'Từ tiếp theo →' : 'Hoàn thành ngày học ✓'}
+                </button>
+              </div>
+            ` : `
+              <div id="vocab-flip-area" class="space-y-2.5">
+                <button onclick="revealVocabFlip()" class="w-full py-3.5 rounded-2xl bg-[#1E6B52] text-white font-bold text-xs shadow-sm">
+                  Lật đáp án & Nghe phát âm
+                </button>
+              </div>
+            `}
+          </div>
+        `;
+      } else {
+        const total = s.items.length;
+        const pct = Math.round((s.correctInSession / total) * 100);
+        bodyHtml = `
+          <div class="p-6 text-center">
+            <div class="w-14 h-14 mx-auto rounded-2xl bg-[#E6F4EE] text-[#1E6B52] flex items-center justify-center mb-3">
+              <svg class="w-8 h-8" fill="none" stroke="currentColor" stroke-width="3" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" d="M5 13l4 4L19 7"/></svg>
+            </div>
+            <h3 class="text-lg font-extrabold text-[#1E293B] mb-1">Hoàn thành Ngày ${d.day}!</h3>
+            <p class="text-xs text-slate-500 mb-4">Bộ từ ${s.level} Ngày ${d.day} đã được đánh dấu tích xanh.</p>
+            <div class="grid grid-cols-2 gap-2.5 mb-5">
+              <div class="bg-[#F7F5EE] rounded-2xl p-3 border border-[#E5E0D5]">
+                <div class="text-xs text-slate-500">Chính xác</div>
+                <div class="text-lg font-extrabold text-[#1E6B52]">${s.correctInSession}/${total} (${pct}%)</div>
+              </div>
+              <div class="bg-[#FEF3C7] rounded-2xl p-3 border border-[#FDE68A]">
+                <div class="text-xs text-[#92400E]">Điểm thưởng</div>
+                <div class="text-lg font-extrabold text-[#D97706]">+${s.correctInSession * 10 + 25} XP</div>
+              </div>
+            </div>
+            <button onclick="closeModal()" class="w-full py-3 rounded-2xl bg-[#1E6B52] text-white font-bold text-sm">Quay lại lộ trình</button>
+          </div>
+        `;
+      }
+
+      showModalHtml(`
+        <div class="modal-card">
+          <div class="px-4 py-3 border-b border-[#E5E0D5] flex items-center justify-between gap-2 bg-white">
+            <div class="min-w-0">
+              <div class="text-[10px] font-extrabold text-[#D97706] uppercase">Từ vựng ${s.level} • Ngày ${d.day}</div>
+              <h2 class="text-sm font-extrabold text-[#1E293B] truncate">${escHtml(d.title)}</h2>
+            </div>
+            <button onclick="closeModal()" aria-label="Đóng" class="w-8 h-8 rounded-xl bg-[#F7F5EE] text-slate-600 flex items-center justify-center shrink-0">✕</button>
+          </div>
+          ${s.mode !== 'done' ? `
+            <div class="px-4 pt-2 pb-1 bg-white">
+              <div class="grid grid-cols-3 gap-1 bg-[#F7F5EE] p-1 rounded-xl">
+                <button onclick="switchVocabMode('preview')" class="py-1.5 rounded-lg text-[10px] font-bold ${s.mode === 'preview' ? 'bg-white text-[#1E6B52] shadow-sm' : 'text-slate-600'}">Xem từ</button>
+                <button onclick="switchVocabMode('quiz')" class="py-1.5 rounded-lg text-[10px] font-bold ${s.mode === 'quiz' ? 'bg-white text-[#1E6B52] shadow-sm' : 'text-slate-600'}">Trắc nghiệm</button>
+                <button onclick="switchVocabMode('flip')" class="py-1.5 rounded-lg text-[10px] font-bold ${s.mode === 'flip' ? 'bg-white text-[#1E6B52] shadow-sm' : 'text-slate-600'}">Lật đáp án</button>
+              </div>
+            </div>
+          ` : ''}
+          ${bodyHtml}
+        </div>
+      `);
+
+      if (s.mode === 'quiz' || s.mode === 'flip') {
+        startCountdown(s.maxTime, () => {
+          if (!vocabSession || vocabSession.locked) return;
+          if (vocabSession.mode === 'quiz') answerVocabQuiz(-1);
+          else revealVocabFlip();
+        }, () => vocabSession && vocabSession.paused);
+      }
+    }
+
+    function revealVocabFlip() {
+      const s = vocabSession;
+      if (!s || s.revealed) return;
+      s.revealed = true;
+      clearActiveTimer();
+      const cur = s.items[s.index];
+      if (progress.autoAudio) speakUS(cur.word, 1.0);
+      const area = document.getElementById('vocab-flip-area');
+      if (area) {
+        area.innerHTML = `
+          <div class="bg-[#E6F4EE] border border-[#B8DEC9] rounded-2xl p-3.5 text-center">
+            <div class="text-base font-extrabold text-[#164E3D]">${escHtml(cur.word)} ${cur.ipa ? '• ' + escHtml(cur.ipa) : ''}</div>
+            <div class="text-sm font-bold text-[#1E6B52] mt-1">${escHtml(cur.meaning)}</div>
+            ${cur.example ? `<div class="text-xs text-slate-700 mt-2 italic">"${escHtml(cur.example)}"</div>` : ''}
+          </div>
+          <div class="grid grid-cols-2 gap-2">
+            <button onclick="gradeVocabFlip(false)" class="py-3 rounded-2xl border-2 border-rose-200 bg-rose-50 text-rose-700 font-bold text-xs">Chưa nhớ</button>
+            <button onclick="gradeVocabFlip(true)" class="py-3 rounded-2xl bg-[#1E6B52] text-white font-bold text-xs">Đã thuộc ✓</button>
+          </div>
+        `;
+      }
+    }
+
+    function gradeVocabFlip(isCorrect) {
+      const s = vocabSession;
+      progress.totalAnswered += 1;
+      if (isCorrect) {
+        progress.totalCorrect += 1;
+        progress.streak += 1;
+        if (progress.streak > progress.bestStreak) progress.bestStreak = progress.streak;
+        progress.xp += 10;
+        s.correctInSession += 1;
+      } else {
+        progress.streak = 0;
+      }
+      saveProgress();
+      updateScoreboard(isCorrect ? 'sb-xp-box' : 'sb-streak-box');
+      nextVocabWord();
+    }
+
+    function answerVocabQuiz(selectedIdx) {
+      const s = vocabSession;
+      if (s.locked) return;
+      s.locked = true;
+      clearActiveTimer();
+
+      const chosen = selectedIdx >= 0 ? s.currentOptions[selectedIdx] : null;
+      const isCorrect = chosen === s.correctText;
+      const cur = s.items[s.index];
+
+      progress.totalAnswered += 1;
+      if (isCorrect) {
+        progress.totalCorrect += 1;
+        progress.streak += 1;
+        if (progress.streak > progress.bestStreak) progress.bestStreak = progress.streak;
+        progress.xp += 10;
+        s.correctInSession += 1;
+      } else {
+        progress.streak = 0;
+      }
+      saveProgress();
+      updateScoreboard(isCorrect ? 'sb-xp-box' : 'sb-streak-box');
+
+      if (progress.autoAudio && progress.direction === 'vi-en') speakUS(cur.word, 1.0);
+
+      s.currentOptions.forEach((opt, i) => {
+        const btn = document.getElementById('opt-' + i);
+        if (!btn) return;
+        if (opt === s.correctText) {
+          btn.className = 'w-full p-3.5 rounded-2xl border-2 border-[#1E6B52] bg-[#E6F4EE] text-left text-sm font-bold text-[#164E3D]';
+        } else if (i === selectedIdx) {
+          btn.className = 'w-full p-3.5 rounded-2xl border-2 border-rose-400 bg-rose-50 text-left text-sm font-bold text-rose-700';
+        } else {
+          btn.className = 'w-full p-3.5 rounded-2xl border-2 border-slate-100 bg-slate-50 text-left text-sm font-bold text-slate-400';
+        }
+      });
+
+      const fb = document.getElementById('quiz-feedback');
+      if (fb) {
+        fb.classList.remove('hidden');
+        fb.className = `mt-3 rounded-2xl p-3 text-xs leading-relaxed border ${
+          isCorrect ? 'bg-[#E6F4EE]/70 border-[#B8DEC9] text-[#164E3D]' : 'bg-rose-50 border-rose-200 text-rose-900'
+        }`;
+        fb.innerHTML = `
+          <div class="font-extrabold mb-1">${isCorrect ? 'Chính xác! +10 XP' : (selectedIdx === -1 ? 'Hết giờ!' : 'Chưa đúng!')} — ${escHtml(cur.word)} ${escHtml(cur.ipa)}</div>
+          ${cur.example ? `<div class="text-slate-700 font-medium">"${escHtml(cur.example)}"</div>` : ''}
+        `;
+      }
+      const nextWrap = document.getElementById('quiz-next-wrap');
+      if (nextWrap) nextWrap.classList.remove('hidden');
+    }
+
+    function nextVocabWord() {
+      const s = vocabSession;
+      if (!s) return;
+      if (s.index < s.items.length - 1) {
+        s.index += 1;
+        renderVocabModal();
+      } else {
+        progress.completed[s.dayObj.id] = true;
+        progress.xp += 25;
+        saveProgress();
+        updateScoreboard('sb-done-box');
+        renderMain();
+        s.mode = 'done';
+        renderVocabModal();
+      }
+    }
+
+    /* =========================================================================
+       PHẦN 2: LUYỆN GIAO TIẾP (20 GIÂY/CÂU, NGHE 1.0x & 0.75x, 2 CHẾ ĐỘ)
+       ========================================================================= */
+    let commSession = null;
+
+    function openCommModal(commId) {
+      const list = commData[progress.activeLevel] || [];
+      const lesson = list.find(c => c.id === commId);
+      if (!lesson) return;
+      commSession = {
+        level: progress.activeLevel,
+        lesson,
+        mode: 'quiz',
+        index: 0,
+        items: shuffle(lesson.sentences),
+        correctInSession: 0,
+        locked: false,
+        paused: false,
+        revealed: false,
+        maxTime: 20,
+        done: false
+      };
+      renderCommModal();
+    }
+
+    function switchCommMode(mode) {
+      clearActiveTimer();
+      commSession.mode = mode;
+      commSession.index = 0;
+      commSession.items = shuffle(commSession.lesson.sentences);
+      commSession.correctInSession = 0;
+      commSession.locked = false;
+      commSession.paused = false;
+      commSession.revealed = false;
+      commSession.done = false;
+      renderCommModal();
+    }
+
+    function toggleCommPause() {
+      if (!commSession || commSession.locked) return;
+      commSession.paused = !commSession.paused;
+      const btn = document.getElementById('comm-pause-btn');
+      if (btn) btn.textContent = commSession.paused ? '▶ Tiếp tục' : '⏸ Tạm dừng';
+    }
+
+    function renderCommModal() {
+      clearActiveTimer();
+      const s = commSession;
+      const l = s.lesson;
+      let bodyHtml = '';
+
+      if (!s.done) {
+        const cur = s.items[s.index];
+        const isEnVi = progress.direction === 'en-vi';
+        const promptText = isEnVi ? cur.en : cur.vi;
+        const correctText = isEnVi ? cur.vi : cur.en;
+
+        const pool = (commData[s.level] || []).flatMap(c => c.sentences).filter(x => x.en !== cur.en);
+        const distractors = shuffle(pool).slice(0, 3).map(x => isEnVi ? x.vi : x.en);
+        s.currentOptions = shuffle([correctText, ...distractors]);
+        s.correctText = correctText;
+        s.locked = false;
+        s.paused = false;
+        s.revealed = false;
+
+        if (progress.autoAudio && isEnVi) speakUS(cur.en, 1.0);
+
+        bodyHtml = `
+          <div class="p-4 flex-1 overflow-y-auto custom-scroll">
+            <div class="flex items-center justify-between text-xs font-bold mb-1.5">
+              <span class="text-slate-500">Câu ${s.index + 1} / ${s.items.length}</span>
+              <div class="flex items-center gap-2">
+                <button id="comm-pause-btn" onclick="toggleCommPause()" class="px-2 py-0.5 rounded-lg bg-[#F7F5EE] border border-[#E5E0D5] text-slate-600 text-[11px] font-bold">⏸ Tạm dừng</button>
+                <span id="timer-label" class="text-[#1E6B52] font-extrabold min-w-[36px] text-right">20.0s</span>
+              </div>
+            </div>
+            <div class="w-full h-2 bg-[#EFECE3] rounded-full overflow-hidden mb-3">
+              <div id="timer-bar" class="h-full bg-[#1E6B52] rounded-full transition-all duration-100" style="width: 100%"></div>
+            </div>
+
+            <div class="bg-[#F7F5EE] border border-[#E5E0D5] rounded-2xl p-4 mb-3">
+              <div class="text-[10px] font-extrabold uppercase text-[#D97706] mb-1">
+                ${isEnVi ? 'Đọc cả câu & chọn nghĩa tiếng Việt' : 'Đọc câu tiếng Việt & phản xạ tiếng Anh'}
+              </div>
+              <p class="text-sm sm:text-base font-bold text-[#1E293B] leading-relaxed mb-2.5">${escHtml(promptText)}</p>
+              <div class="flex items-center flex-wrap gap-1.5">
+                <button onclick="speakUS('${escAttr(cur.en)}', 1.0)" class="px-2.5 py-1 rounded-xl bg-white border border-[#E5E0D5] text-[#1E6B52] text-[11px] font-bold">
+                  🔊 Nghe chuẩn (1.0x)
+                </button>
+                <button onclick="speakUS('${escAttr(cur.en)}', 0.75)" class="px-2.5 py-1 rounded-xl bg-white border border-[#E5E0D5] text-slate-600 text-[11px] font-bold">
+                  🐢 Nghe chậm (0.75x)
+                </button>
+              </div>
+            </div>
+
+            ${s.mode === 'quiz' ? `
+              <div class="grid grid-cols-1 gap-2">
+                ${s.currentOptions.map((opt, idx) => `
+                  <button id="copt-${idx}" onclick="answerCommQuiz(${idx})" class="w-full p-3 rounded-2xl border-2 border-[#E5E0D5] bg-white text-left text-xs sm:text-sm font-semibold text-[#1E293B] leading-snug hover:border-[#1E6B52] transition-all">
+                    ${escHtml(opt)}
+                  </button>
+                `).join('')}
+              </div>
+              <div id="comm-feedback" class="mt-3 min-h-[22px] text-center text-xs font-bold"></div>
+            ` : `
+              <div id="reveal-area" class="space-y-2.5">
+                <button onclick="revealCommAnswer()" class="w-full py-3.5 rounded-2xl bg-[#1E6B52] text-white font-bold text-xs shadow-sm">
+                  Mở đáp án & Nghe mẫu
+                </button>
+              </div>
+            `}
+          </div>
+        `;
+      } else {
+        const total = s.items.length;
+        const pct = Math.round((s.correctInSession / total) * 100);
+        bodyHtml = `
+          <div class="p-6 text-center">
+            <div class="w-14 h-14 mx-auto rounded-2xl bg-[#E6F4EE] text-[#1E6B52] flex items-center justify-center mb-3">
+              <svg class="w-8 h-8" fill="none" stroke="currentColor" stroke-width="3" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" d="M5 13l4 4L19 7"/></svg>
+            </div>
+            <h3 class="text-lg font-extrabold text-[#1E293B] mb-1">Hoàn thành Ngày ${l.day}!</h3>
+            <p class="text-xs text-slate-500 mb-4">${escHtml(l.title)} đã được đánh dấu tích xanh.</p>
+            <div class="grid grid-cols-2 gap-2.5 mb-5">
+              <div class="bg-[#F7F5EE] rounded-2xl p-3 border border-[#E5E0D5]">
+                <div class="text-xs text-slate-500">Chính xác</div>
+                <div class="text-lg font-extrabold text-[#1E6B52]">${s.correctInSession}/${total} (${pct}%)</div>
+              </div>
+              <div class="bg-[#FEF3C7] rounded-2xl p-3 border border-[#FDE68A]">
+                <div class="text-xs text-[#92400E]">Điểm thưởng</div>
+                <div class="text-lg font-extrabold text-[#D97706]">+${s.correctInSession * 15 + 30} XP</div>
+              </div>
+            </div>
+            <button onclick="closeModal()" class="w-full py-3 rounded-2xl bg-[#1E6B52] text-white font-bold text-sm">Quay lại lộ trình</button>
+          </div>
+        `;
+      }
+
+      showModalHtml(`
+        <div class="modal-card">
+          <div class="px-4 py-3 border-b border-[#E5E0D5] flex items-center justify-between gap-2 bg-white">
+            <div class="min-w-0">
+              <div class="text-[10px] font-extrabold text-[#D97706] uppercase">Giao tiếp ${s.level} • Ngày ${l.day}</div>
+              <h2 class="text-sm font-extrabold text-[#1E293B] truncate">${escHtml(l.title)}</h2>
+            </div>
+            <button onclick="closeModal()" aria-label="Đóng" class="w-8 h-8 rounded-xl bg-[#F7F5EE] text-slate-600 flex items-center justify-center shrink-0">✕</button>
+          </div>
+          ${!s.done ? `
+            <div class="px-4 pt-2 pb-1 bg-white">
+              <div class="grid grid-cols-2 gap-1.5 bg-[#F7F5EE] p-1 rounded-xl">
+                <button onclick="switchCommMode('quiz')" class="py-1.5 rounded-lg text-[11px] font-bold ${s.mode === 'quiz' ? 'bg-white text-[#1E6B52] shadow-sm' : 'text-slate-600'}">Chọn đáp án nhanh</button>
+                <button onclick="switchCommMode('reveal')" class="py-1.5 rounded-lg text-[11px] font-bold ${s.mode === 'reveal' ? 'bg-white text-[#1E6B52] shadow-sm' : 'text-slate-600'}">Tự nói & Mở đáp án</button>
+              </div>
+            </div>
+          ` : ''}
+          ${bodyHtml}
+        </div>
+      `);
+
+      if (!s.done) {
+        startCountdown(s.maxTime, () => {
+          if (!commSession || commSession.locked) return;
+          if (commSession.mode === 'quiz') answerCommQuiz(-1);
+          else revealCommAnswer();
+        }, () => commSession && commSession.paused);
+      }
+    }
+
+    function revealCommAnswer() {
+      const s = commSession;
+      if (!s || s.revealed) return;
+      s.revealed = true;
+      clearActiveTimer();
+      const cur = s.items[s.index];
+      if (progress.autoAudio) speakUS(cur.en, 1.0);
+      const area = document.getElementById('reveal-area');
+      if (area) {
+        area.innerHTML = `
+          <div class="bg-[#E6F4EE] border border-[#B8DEC9] rounded-2xl p-3.5">
+            <div class="text-[10px] font-extrabold uppercase text-[#1E6B52] mb-1">Đáp án chuẩn</div>
+            <p class="text-sm font-bold text-[#164E3D] leading-relaxed">${escHtml(s.correctText)}</p>
+          </div>
+          <div class="grid grid-cols-2 gap-2">
+            <button onclick="gradeCommReveal(false)" class="py-3 rounded-2xl border-2 border-rose-200 bg-rose-50 text-rose-700 font-bold text-xs">Cần ôn lại</button>
+            <button onclick="gradeCommReveal(true)" class="py-3 rounded-2xl bg-[#1E6B52] text-white font-bold text-xs">Đã thuộc ✓</button>
+          </div>
+        `;
+      }
+    }
+
+    function gradeCommReveal(isCorrect) {
+      const s = commSession;
+      progress.totalAnswered += 1;
+      if (isCorrect) {
+        progress.totalCorrect += 1;
+        progress.streak += 1;
+        if (progress.streak > progress.bestStreak) progress.bestStreak = progress.streak;
+        progress.xp += 15;
+        s.correctInSession += 1;
+      } else {
+        progress.streak = 0;
+      }
+      saveProgress();
+      updateScoreboard(isCorrect ? 'sb-xp-box' : 'sb-streak-box');
+      advanceComm();
+    }
+
+    function answerCommQuiz(selectedIdx) {
+      const s = commSession;
+      if (s.locked) return;
+      s.locked = true;
+      clearActiveTimer();
+
+      const chosen = selectedIdx >= 0 ? s.currentOptions[selectedIdx] : null;
+      const isCorrect = chosen === s.correctText;
+      const cur = s.items[s.index];
+
+      progress.totalAnswered += 1;
+      if (isCorrect) {
+        progress.totalCorrect += 1;
+        progress.streak += 1;
+        if (progress.streak > progress.bestStreak) progress.bestStreak = progress.streak;
+        progress.xp += 15;
+        s.correctInSession += 1;
+      } else {
+        progress.streak = 0;
+      }
+      saveProgress();
+      updateScoreboard(isCorrect ? 'sb-xp-box' : 'sb-streak-box');
+
+      if (progress.autoAudio && progress.direction === 'vi-en') speakUS(cur.en, 1.0);
+
+      s.currentOptions.forEach((opt, i) => {
+        const btn = document.getElementById('copt-' + i);
+        if (!btn) return;
+        if (opt === s.correctText) {
+          btn.className = 'w-full p-3 rounded-2xl border-2 border-[#1E6B52] bg-[#E6F4EE] text-left text-xs sm:text-sm font-bold text-[#164E3D] leading-snug';
+        } else if (i === selectedIdx) {
+          btn.className = 'w-full p-3 rounded-2xl border-2 border-rose-400 bg-rose-50 text-left text-xs sm:text-sm font-bold text-rose-700 leading-snug';
+        } else {
+          btn.className = 'w-full p-3 rounded-2xl border-2 border-slate-100 bg-slate-50 text-left text-xs sm:text-sm font-semibold text-slate-400 leading-snug';
+        }
+      });
+
+      const fb = document.getElementById('comm-feedback');
+      if (fb) {
+        fb.innerHTML = isCorrect
+          ? `<span class="text-[#1E6B52]">Phản xạ rất tốt! +15 XP</span>`
+          : `<span class="text-rose-600">${selectedIdx === -1 ? 'Hết 20 giây!' : 'Chưa đúng!'} Xem đáp án màu xanh phía trên.</span>`;
+      }
+
+      setTimeout(advanceComm, 1250);
+    }
+
+    function advanceComm() {
+      const s = commSession;
+      if (!s) return;
+      if (s.index < s.items.length - 1) {
+        s.index += 1;
+        renderCommModal();
+      } else {
+        progress.completed[s.lesson.id] = true;
+        progress.xp += 30;
+        saveProgress();
+        updateScoreboard('sb-done-box');
+        renderMain();
+        s.done = true;
+        renderCommModal();
+      }
+    }
+
+    /* =========================================================================
+       PHẦN 3: NGỮ PHÁP (37 BÀI ĐỘC LẬP — LÝ THUYẾT + LUYỆN TẬP 20 GIÂY/CÂU)
+       ========================================================================= */
+    let grammarSession = null;
+
+    function openGrammarModal(grammarId) {
+      const list = grammarData[progress.activeLevel] || [];
+      const topic = list.find(g => g.id === grammarId);
+      if (!topic) return;
+      grammarSession = {
+        level: progress.activeLevel,
+        topic,
+        mode: 'theory',
+        index: 0,
+        correctInSession: 0,
+        locked: false,
+        paused: false,
+        maxTime: 20
+      };
+      renderGrammarModal();
+    }
+
+    function switchGrammarMode(mode) {
+      clearActiveTimer();
+      grammarSession.mode = mode;
+      if (mode === 'quiz') {
+        grammarSession.index = 0;
+        grammarSession.correctInSession = 0;
+        grammarSession.locked = false;
+        grammarSession.paused = false;
+      }
+      renderGrammarModal();
+    }
+
+    function toggleGrammarPause() {
+      if (!grammarSession || grammarSession.locked) return;
+      grammarSession.paused = !grammarSession.paused;
+      const btn = document.getElementById('gram-pause-btn');
+      if (btn) btn.textContent = grammarSession.paused ? '▶ Tiếp tục' : '⏸ Tạm dừng';
+    }
+
+    function toggleFormulaHint() {
+      const box = document.getElementById('formula-hint-box');
+      if (box) box.classList.toggle('hidden');
+    }
+
+    function renderGrammarModal() {
+      clearActiveTimer();
+      const s = grammarSession;
+      const t = s.topic;
+      let bodyHtml = '';
+
+      if (s.mode === 'theory') {
+        bodyHtml = `
+          <div class="p-4 flex-1 overflow-y-auto custom-scroll space-y-3">
+            <div class="bg-[#E6F4EE] border border-[#B8DEC9] rounded-2xl p-3.5">
+              <div class="text-[10px] font-extrabold uppercase tracking-wider text-[#1E6B52] mb-1">Công thức chuẩn</div>
+              <pre class="font-sans text-xs font-bold text-[#1E293B] whitespace-pre-wrap leading-relaxed">${escHtml(t.formula)}</pre>
+            </div>
+
+            <div>
+              <div class="text-xs font-extrabold text-[#1E293B] mb-1.5">Cách dùng cốt lõi</div>
+              <ul class="space-y-1.5">
+                ${t.usages.map(u => `
+                  <li class="flex items-start gap-2 text-xs text-slate-600 leading-relaxed">
+                    <span class="w-1.5 h-1.5 rounded-full bg-[#1E6B52] mt-1.5 shrink-0"></span>
+                    <span>${escHtml(u)}</span>
+                  </li>
+                `).join('')}
+              </ul>
+            </div>
+
+            <div class="bg-[#FEF3C7]/75 border border-[#FDE68A] rounded-2xl p-3">
+              <div class="text-[10px] font-extrabold uppercase text-[#B45309] mb-0.5">Dấu hiệu & Lưu ý</div>
+              <p class="text-xs text-[#1E293B] leading-relaxed">${escHtml(t.signal)}</p>
+            </div>
+
+            <div>
+              <div class="text-xs font-extrabold text-[#1E293B] mb-1.5">Ví dụ minh họa</div>
+              <div class="space-y-2">
+                ${t.examples.map(ex => `
+                  <div class="bg-[#F7F5EE] border border-[#E5E0D5] rounded-xl p-3 flex items-start justify-between gap-2">
+                    <div>
+                      <p class="text-xs font-bold text-[#1E293B]">${escHtml(ex.en)}</p>
+                      <p class="text-[11px] text-slate-500 mt-0.5">${escHtml(ex.vi)}</p>
+                    </div>
+                    <button onclick="speakUS('${escAttr(ex.en)}', 0.95)" class="px-2 py-1 rounded-lg bg-white border border-[#E5E0D5] text-[#1E6B52] text-[10px] font-bold shrink-0">
+                      🔊 Nghe
+                    </button>
+                  </div>
+                `).join('')}
+              </div>
+            </div>
+
+            <button onclick="switchGrammarMode('quiz')" class="w-full py-3 rounded-2xl bg-[#1E6B52] text-white font-bold text-xs shadow-sm">
+              Luyện phản xạ Ngữ pháp (5 câu • 20s/câu) →
+            </button>
+          </div>
+        `;
+      } else if (s.mode === 'quiz') {
+        const qObj = t.quiz[s.index];
+        s.locked = false;
+        s.paused = false;
+
+        bodyHtml = `
+          <div class="p-4 flex-1 overflow-y-auto custom-scroll">
+            <div class="flex items-center justify-between text-xs font-bold mb-1.5">
+              <span class="text-slate-500">Câu ${s.index + 1} / ${t.quiz.length}</span>
+              <div class="flex items-center gap-1.5">
+                <button onclick="toggleFormulaHint()" class="px-2 py-0.5 rounded-lg bg-[#E6F4EE] text-[#1E6B52] text-[11px] font-bold">Công thức</button>
+                <button id="gram-pause-btn" onclick="toggleGrammarPause()" class="px-2 py-0.5 rounded-lg bg-[#F7F5EE] border border-[#E5E0D5] text-slate-600 text-[11px] font-bold">⏸ Tạm dừng</button>
+                <span id="timer-label" class="text-[#1E6B52] font-extrabold min-w-[36px] text-right">20.0s</span>
+              </div>
+            </div>
+            <div class="w-full h-2 bg-[#EFECE3] rounded-full overflow-hidden mb-3">
+              <div id="timer-bar" class="h-full bg-[#1E6B52] rounded-full transition-all duration-100" style="width: 100%"></div>
+            </div>
+
+            <div id="formula-hint-box" class="hidden mb-3 bg-[#E6F4EE] border border-[#B8DEC9] rounded-xl p-2.5">
+              <pre class="font-sans text-[11px] font-bold text-[#164E3D] whitespace-pre-wrap leading-relaxed">${escHtml(t.formula)}</pre>
+            </div>
+
+            <div class="bg-[#F7F5EE] border border-[#E5E0D5] rounded-2xl p-4 mb-3.5">
+              <p class="text-sm font-bold text-[#1E293B] leading-relaxed">${escHtml(qObj.q)}</p>
+            </div>
+
+            <div class="grid grid-cols-1 gap-2">
+              ${qObj.opts.map((opt, idx) => `
+                <button id="gopt-${idx}" onclick="answerGrammarQuiz(${idx})" class="w-full p-3 rounded-2xl border-2 border-[#E5E0D5] bg-white text-left text-xs sm:text-sm font-bold text-[#1E293B] hover:border-[#1E6B52] transition-all">
+                  ${escHtml(opt)}
+                </button>
+              `).join('')}
+            </div>
+
+            <div id="gram-feedback" class="mt-3 hidden rounded-xl p-3 text-xs leading-relaxed"></div>
+            <div id="gram-next-wrap" class="mt-3 hidden">
+              <button onclick="nextGrammarQuestion()" class="w-full py-2.5 rounded-xl bg-[#1E293B] text-white font-bold text-xs">
+                ${s.index < t.quiz.length - 1 ? 'Câu tiếp theo →' : 'Hoàn thành bài học ✓'}
+              </button>
+            </div>
+          </div>
+        `;
+      } else {
+        const total = t.quiz.length;
+        const pct = Math.round((s.correctInSession / total) * 100);
+        bodyHtml = `
+          <div class="p-6 text-center">
+            <div class="w-14 h-14 mx-auto rounded-2xl bg-[#E6F4EE] text-[#1E6B52] flex items-center justify-center mb-3">
+              <svg class="w-8 h-8" fill="none" stroke="currentColor" stroke-width="3" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" d="M5 13l4 4L19 7"/></svg>
+            </div>
+            <h3 class="text-lg font-extrabold text-[#1E293B] mb-1">Hoàn thành Bài ${t.step}!</h3>
+            <p class="text-xs text-slate-500 mb-4">${escHtml(t.title)} đã được đánh dấu tích xanh.</p>
+            <div class="grid grid-cols-2 gap-2.5 mb-5">
+              <div class="bg-[#F7F5EE] rounded-2xl p-3 border border-[#E5E0D5]">
+                <div class="text-xs text-slate-500">Chính xác</div>
+                <div class="text-lg font-extrabold text-[#1E6B52]">${s.correctInSession}/${total} (${pct}%)</div>
+              </div>
+              <div class="bg-[#FEF3C7] rounded-2xl p-3 border border-[#FDE68A]">
+                <div class="text-xs text-[#92400E]">Điểm thưởng</div>
+                <div class="text-lg font-extrabold text-[#D97706]">+${s.correctInSession * 12 + 25} XP</div>
+              </div>
+            </div>
+            <button onclick="closeModal()" class="w-full py-3 rounded-2xl bg-[#1E6B52] text-white font-bold text-sm">Quay lại lộ trình</button>
+          </div>
+        `;
+      }
+
+      showModalHtml(`
+        <div class="modal-card">
+          <div class="px-4 py-3 border-b border-[#E5E0D5] flex items-center justify-between gap-2 bg-white">
+            <div class="min-w-0">
+              <div class="text-[10px] font-extrabold text-[#D97706] uppercase">Ngữ pháp ${s.level} • Bài ${t.step}</div>
+              <h2 class="text-sm font-extrabold text-[#1E293B] truncate">${escHtml(t.title)}</h2>
+            </div>
+            <button onclick="closeModal()" aria-label="Đóng" class="w-8 h-8 rounded-xl bg-[#F7F5EE] text-slate-600 flex items-center justify-center shrink-0">✕</button>
+          </div>
+          ${s.mode !== 'done' ? `
+            <div class="px-4 pt-2 pb-1 bg-white">
+              <div class="grid grid-cols-2 gap-1.5 bg-[#F7F5EE] p-1 rounded-xl">
+                <button onclick="switchGrammarMode('theory')" class="py-1.5 rounded-lg text-xs font-bold ${s.mode === 'theory' ? 'bg-white text-[#1E6B52] shadow-sm' : 'text-slate-600'}">Lý thuyết</button>
+                <button onclick="switchGrammarMode('quiz')" class="py-1.5 rounded-lg text-xs font-bold ${s.mode === 'quiz' ? 'bg-white text-[#1E6B52] shadow-sm' : 'text-slate-600'}">Luyện tập (20s)</button>
+              </div>
+            </div>
+          ` : ''}
+          ${bodyHtml}
+        </div>
+      `);
+
+      if (s.mode === 'quiz') {
+        startCountdown(s.maxTime, () => {
+          if (!grammarSession.locked) answerGrammarQuiz(-1);
+        }, () => grammarSession && grammarSession.paused);
+      }
+    }
+
+    function answerGrammarQuiz(selectedIdx) {
+      const s = grammarSession;
+      if (s.locked) return;
+      s.locked = true;
+      clearActiveTimer();
+
+      const qObj = s.topic.quiz[s.index];
+      const isCorrect = selectedIdx === qObj.ans;
+
+      progress.totalAnswered += 1;
+      if (isCorrect) {
+        progress.totalCorrect += 1;
+        progress.streak += 1;
+        if (progress.streak > progress.bestStreak) progress.bestStreak = progress.streak;
+        progress.xp += 12;
+        s.correctInSession += 1;
+      } else {
+        progress.streak = 0;
+      }
+      saveProgress();
+      updateScoreboard(isCorrect ? 'sb-xp-box' : 'sb-streak-box');
+
+      qObj.opts.forEach((_, i) => {
+        const btn = document.getElementById('gopt-' + i);
+        if (!btn) return;
+        if (i === qObj.ans) {
+          btn.className = 'w-full p-3 rounded-2xl border-2 border-[#1E6B52] bg-[#E6F4EE] text-left text-xs sm:text-sm font-bold text-[#164E3D]';
+        } else if (i === selectedIdx) {
+          btn.className = 'w-full p-3 rounded-2xl border-2 border-rose-400 bg-rose-50 text-left text-xs sm:text-sm font-bold text-rose-700';
+        } else {
+          btn.className = 'w-full p-3 rounded-2xl border-2 border-slate-100 bg-slate-50 text-left text-xs sm:text-sm font-semibold text-slate-400';
+        }
+      });
+
+      const fb = document.getElementById('gram-feedback');
+      if (fb) {
+        fb.classList.remove('hidden');
+        fb.className = `mt-3 rounded-xl p-3 text-xs leading-relaxed border ${
+          isCorrect ? 'bg-[#E6F4EE]/70 border-[#B8DEC9] text-[#164E3D]' : 'bg-rose-50 border-rose-200 text-rose-900'
+        }`;
+        fb.innerHTML = `<strong class="block mb-0.5">${isCorrect ? 'Chính xác! +12 XP' : (selectedIdx === -1 ? 'Hết giờ!' : 'Chưa đúng!')}</strong>${escHtml(qObj.exp)}`;
+      }
+
+      const nextWrap = document.getElementById('gram-next-wrap');
+      if (nextWrap) nextWrap.classList.remove('hidden');
+    }
+
+    function nextGrammarQuestion() {
+      const s = grammarSession;
+      if (s.index < s.topic.quiz.length - 1) {
+        s.index += 1;
+        renderGrammarModal();
+      } else {
+        progress.completed[s.topic.id] = true;
+        progress.xp += 25;
+        saveProgress();
+        updateScoreboard('sb-done-box');
+        renderMain();
+        s.mode = 'done';
+        renderGrammarModal();
+      }
+    }
+
+    /* =========================================================================
+       PHẦN 4: HỘP THOẠI NẠP GÓI TỪ & SAO LƯU (THÂN THIỆN, KHÔNG VĂN BẢN KỸ THUẬT)
+       ========================================================================= */
+    let importModalTab = 'import';
+    let confirmResetFlag = false;
+
+    function openImportModal(tab = 'import', confirmReset = false) {
+      importModalTab = tab;
+      confirmResetFlag = confirmReset;
+      renderImportModal();
+    }
+
+    function renderImportModal() {
+      const totalWords = getTotalWordCount();
+      const totalPct = Math.min(100, Math.round((totalWords / TOTAL_TARGET) * 100));
+
+      let bodyHtml = '';
+      if (importModalTab === 'import') {
+        bodyHtml = `
+          <div class="p-4 flex-1 overflow-y-auto custom-scroll space-y-3.5">
+            <!-- Thanh tổng quan 5.000 từ A1-C2 -->
+            <div class="bg-[#F7F5EE] border border-[#E5E0D5] rounded-2xl p-3">
+              <div class="flex items-center justify-between text-xs font-extrabold text-[#1E293B] mb-1.5">
+                <span>Kho từ vựng hiện tại</span>
+                <span class="text-[#1E6B52]">${totalWords.toLocaleString('vi-VN')} / 5.000 từ (${totalPct}%)</span>
+              </div>
+              <div class="grid grid-cols-3 gap-1.5">
+                ${LEVELS.map(l => {
+                  const c = (vocabByLevel[l] || []).length;
+                  const t = TARGET_COUNTS[l];
+                  const p = Math.min(100, Math.round((c / t) * 100));
+                  return `
+                    <div class="bg-white rounded-xl p-1.5 border border-[#E5E0D5]">
+                      <div class="flex justify-between text-[10px] font-bold">
+                        <span class="text-[#1E293B]">${l}</span>
+                        <span class="text-[#1E6B52]">${c}/${t}</span>
+                      </div>
+                      <div class="w-full h-1 bg-[#EFECE3] rounded-full overflow-hidden mt-1">
+                        <div class="h-full bg-[#1E6B52] rounded-full" style="width:${p}%"></div>
+                      </div>
+                    </div>
+                  `;
+                }).join('')}
+              </div>
+            </div>
+
+            <!-- Chọn cấp độ mặc định -->
+            <div>
+              <label class="block text-xs font-bold text-[#1E293B] mb-1">Cấp độ áp dụng khi nạp</label>
+              <select id="import-level-select" class="w-full p-2.5 rounded-xl border border-[#E5E0D5] bg-white text-xs font-semibold text-[#1E293B]">
+                <option value="AUTO">Tự nhận diện trong tệp (mặc định ${progress.activeLevel})</option>
+                ${LEVELS.map(l => `<option value="${l}" ${l === progress.activeLevel ? '' : ''}>Gán toàn bộ vào cấp độ ${l}</option>`).join('')}
+              </select>
+            </div>
+
+            <!-- Chọn nhiều tệp từ máy -->
+            <div class="bg-[#E6F4EE]/60 border border-dashed border-[#1E6B52]/50 rounded-2xl p-3 text-center">
+              <div class="text-xs font-bold text-[#164E3D] mb-1.5">Chọn một hoặc nhiều tệp từ máy</div>
+              <input id="import-file-input" type="file" multiple accept=".json,.csv,.tsv,.txt" onchange="handleImportFiles(this.files)" class="hidden" />
+              <button onclick="document.getElementById('import-file-input').click()" class="px-4 py-2 rounded-xl bg-[#1E6B52] text-white text-xs font-bold shadow-sm">
+                📂 Chọn tệp từ máy
+              </button>
+              <div class="text-[10px] text-slate-600 mt-1.5">Tự động lọc từ trùng và chia thành từng ngày 15 từ.</div>
+            </div>
+
+            <!-- Dán danh sách trực tiếp -->
+            <div>
+              <label class="block text-xs font-bold text-[#1E293B] mb-1">Hoặc dán danh sách từ vào đây</label>
+              <textarea id="import-paste-area" rows="4" placeholder="Ví dụ mỗi dòng:&#10;achieve, /əˈtʃiːv/, v, đạt được, Keep going to achieve your goal, B1" class="w-full p-2.5 rounded-xl border border-[#E5E0D5] bg-[#F7F5EE] text-xs text-[#1E293B] focus:outline-none focus:border-[#1E6B52]"></textarea>
+              <button onclick="handleImportPaste()" class="mt-2 w-full py-2.5 rounded-xl bg-[#1E293B] text-white text-xs font-bold">
+                Nạp danh sách vừa dán
+              </button>
+            </div>
+          </div>
+        `;
+      } else {
+        bodyHtml = `
+          <div class="p-4 flex-1 overflow-y-auto custom-scroll space-y-3">
+            <!-- Âm thanh tự động -->
+            <div class="flex items-center justify-between bg-[#F7F5EE] p-3 rounded-2xl border border-[#E5E0D5]">
+              <div>
+                <div class="text-xs font-bold text-[#1E293B]">Tự động phát âm giọng Mỹ</div>
+                <div class="text-[11px] text-slate-500">Tự đọc từ và câu khi luyện phản xạ</div>
+              </div>
+              <button onclick="progress.autoAudio=!progress.autoAudio;saveProgress();renderImportModal();" class="w-12 h-7 rounded-full transition-colors p-1 ${progress.autoAudio ? 'bg-[#1E6B52]' : 'bg-slate-300'}">
+                <div class="w-5 h-5 rounded-full bg-white shadow-sm transition-transform ${progress.autoAudio ? 'translate-x-5' : 'translate-x-0'}"></div>
+              </button>
+            </div>
+
+            <!-- Tải bản sao lưu -->
+            <div class="bg-[#F7F5EE] p-3.5 rounded-2xl border border-[#E5E0D5] space-y-2">
+              <div class="text-xs font-extrabold text-[#1E293B]">Sao lưu & Khôi phục tiến độ</div>
+              <p class="text-[11px] text-slate-500 leading-relaxed">Lưu toàn bộ điểm số, dấu tích bài học và kho từ vựng đã nạp thành một tệp an toàn trên máy.</p>
+              <div class="grid grid-cols-2 gap-2 pt-1">
+                <button onclick="exportBackupFile()" class="py-2.5 rounded-xl bg-[#1E6B52] text-white text-xs font-bold">⬇ Tải bản sao lưu</button>
+                <button onclick="document.getElementById('restore-file-input').click()" class="py-2.5 rounded-xl bg-white border border-[#1E6B52] text-[#1E6B52] text-xs font-bold">⬆ Khôi phục từ tệp</button>
+                <input id="restore-file-input" type="file" accept=".json" onchange="handleRestoreFile(this.files[0])" class="hidden" />
+              </div>
+            </div>
+
+            <!-- Xóa tiến độ an toàn -->
+            ${!confirmResetFlag ? `
+              <button onclick="openImportModal('backup', true)" class="w-full py-2.5 rounded-xl border border-rose-200 bg-rose-50 text-rose-600 font-bold text-xs">
+                Xóa tiến độ học
+              </button>
+            ` : `
+              <div class="p-3.5 rounded-2xl bg-rose-50 border border-rose-200 text-center">
+                <p class="text-xs font-bold text-rose-800 mb-3">Đặt lại điểm XP, chuỗi và dấu tích hoàn thành? (Kho từ đã nạp vẫn được giữ nguyên)</p>
+                <div class="grid grid-cols-2 gap-2">
+                  <button onclick="openImportModal('backup', false)" class="py-2 rounded-xl bg-white border border-slate-200 text-xs font-bold text-slate-700">Hủy</button>
+                  <button onclick="resetLearningProgress()" class="py-2 rounded-xl bg-rose-600 text-white text-xs font-bold">Xác nhận xóa</button>
+                </div>
+              </div>
+            `}
+          </div>
+        `;
+      }
+
+      showModalHtml(`
+        <div class="modal-card">
+          <div class="px-4 py-3 border-b border-[#E5E0D5] flex items-center justify-between bg-white">
+            <h2 class="text-sm font-extrabold text-[#1E293B]">Kho từ vựng & Sao lưu</h2>
+            <button onclick="closeModal()" aria-label="Đóng" class="w-8 h-8 rounded-xl bg-[#F7F5EE] text-slate-600 flex items-center justify-center">✕</button>
+          </div>
+          <div class="px-4 pt-2 pb-1 bg-white">
+            <div class="grid grid-cols-2 gap-1.5 bg-[#F7F5EE] p-1 rounded-xl">
+              <button onclick="openImportModal('import')" class="py-1.5 rounded-lg text-xs font-bold ${importModalTab === 'import' ? 'bg-white text-[#1E6B52] shadow-sm' : 'text-slate-600'}">Nạp gói từ</button>
+              <button onclick="openImportModal('backup')" class="py-1.5 rounded-lg text-xs font-bold ${importModalTab === 'backup' ? 'bg-white text-[#1E6B52] shadow-sm' : 'text-slate-600'}">Sao lưu</button>
+            </div>
+          </div>
+          ${bodyHtml}
+        </div>
+      `);
+    }
+
+    /* =========================================================================
+       BỘ PHÂN TÍCH DỮ LIỆU THÔNG MINH (TỰ NHẬN DIỆN MỌI ĐỊNH DẠNG GÓI TỪ)
+       ========================================================================= */
+    function detectLevelStr(val, fallbackLvl) {
+      const s = String(val || '').trim().toUpperCase();
+      if (LEVELS.includes(s)) return s;
+      const m = s.match(/\b(A1|A2|B1|B2|C1|C2)\b/);
+      return m ? m[1] : fallbackLvl;
+    }
+
+    function mapObjectToWord(obj, forcedLevel) {
+      if (!obj || typeof obj !== 'object') return null;
+      const norm = {};
+      Object.keys(obj).forEach(k => {
+        norm[k.trim().toLowerCase()] = obj[k];
+      });
+      const word = norm.word || norm.en || norm.english || norm['từ vựng'] || norm['tu vung'] || norm['từ'] || norm.term || '';
+      const meaning = norm.meaning || norm.vi || norm.vietnamese || norm['nghĩa'] || norm['nghia'] || norm.definition || '';
+      const ipa = norm.ipa || norm.phonetic || norm.pronunciation || norm['phiên âm'] || norm['phien am'] || '';
+      const pos = norm.pos || norm.type || norm['loại từ'] || norm['loai tu'] || '';
+      const example = norm.example || norm.ex || norm.sentence || norm['ví dụ'] || norm['vi du'] || '';
+      const rawLvl = norm.level || norm.cefr || norm['cấp độ'] || norm['cap do'] || '';
+      const level = forcedLevel === 'AUTO' ? detectLevelStr(rawLvl, progress.activeLevel) : forcedLevel;
+      if (!String(word).trim() || !String(meaning).trim()) return null;
+      return { word: String(word).trim(), ipa: String(ipa).trim(), pos: String(pos).trim(), meaning: String(meaning).trim(), example: String(example).trim(), level };
+    }
+
+    function parseDelimitedLine(line, delimiter) {
+      const cols = [];
+      let cur = '', inQuotes = false;
+      for (let i = 0; i < line.length; i++) {
+        const ch = line[i];
+        if (ch === '"') {
+          if (inQuotes && line[i + 1] === '"') { cur += '"'; i++; }
+          else inQuotes = !inQuotes;
+        } else if (ch === delimiter && !inQuotes) {
+          cols.push(cur.trim());
+          cur = '';
+        } else {
+          cur += ch;
+        }
+      }
+      cols.push(cur.trim());
+      return cols;
+    }
+
+    function parseTextPayload(text, forcedLevel) {
+      const trimmed = String(text || '').trim();
+      if (!trimmed) return [];
+
+      // Thử đọc dạng đối tượng/mảng trước
+      if (trimmed.startsWith('[') || trimmed.startsWith('{')) {
+        try {
+          const parsed = JSON.parse(trimmed);
+          let arr = [];
+          let containerLvl = forcedLevel;
+          if (Array.isArray(parsed)) {
+            arr = parsed;
+          } else if (parsed && typeof parsed === 'object') {
+            if (parsed.level && forcedLevel === 'AUTO') {
+              containerLvl = detectLevelStr(parsed.level, progress.activeLevel);
+            }
+            arr = parsed.words || parsed.items || parsed.data || parsed.vocabulary || [];
+          }
+          return arr.map(item => mapObjectToWord(item, containerLvl)).filter(Boolean);
+        } catch (e) {}
+      }
+
+      // Đọc dạng bảng nhiều cột (phân tách bằng Tab, | hoặc dấu phẩy)
+      const lines = trimmed.split(/\r?\n/).map(l => l.trim()).filter(Boolean);
+      if (!lines.length) return [];
+      const firstLine = lines[0];
+      const delimiter = firstLine.includes('\t') ? '\t' : (firstLine.includes('|') ? '|' : ',');
+      const rows = lines.map(l => parseDelimitedLine(l, delimiter));
+
+      // Kiểm tra dòng tiêu đề
+      const headerLower = rows[0].map(c => c.toLowerCase());
+      const hasHeader = headerLower.some(h => ['word', 'en', 'meaning', 'vi', 'từ vựng', 'nghĩa', 'ipa', 'phiên âm'].includes(h));
+
+      if (hasHeader) {
+        const headers = rows[0];
+        return rows.slice(1).map(cols => {
+          const obj = {};
+          headers.forEach((h, idx) => { obj[h] = cols[idx] || ''; });
+          return mapObjectToWord(obj, forcedLevel);
+        }).filter(Boolean);
+      }
+
+      // Không có tiêu đề: tự nhận diện 4/5/6 cột
+      return rows.map(cols => {
+        if (cols.length < 2) return null;
+        // Nếu cột đầu là số thứ tự (stt, word, ipa, meaning...)
+        const start = /^\d+$/.test(cols[0]) ? 1 : 0;
+        const c = cols.slice(start);
+        if (c.length === 2) {
+          return mapObjectToWord({ word: c[0], meaning: c[1] }, forcedLevel);
+        }
+        if (c.length === 3) {
+          return mapObjectToWord({ word: c[0], ipa: c[1], meaning: c[2] }, forcedLevel);
+        }
+        if (c.length === 4) {
+          const isIpa1 = c[1].includes('/');
+          return isIpa1
+            ? mapObjectToWord({ word: c[0], ipa: c[1], meaning: c[2], example: c[3] }, forcedLevel)
+            : mapObjectToWord({ word: c[0], pos: c[1], meaning: c[2], example: c[3] }, forcedLevel);
+        }
+        if (c.length === 5) {
+          return mapObjectToWord({ word: c[0], ipa: c[1], pos: c[2], meaning: c[3], example: c[4] }, forcedLevel);
+        }
+        return mapObjectToWord({ word: c[0], ipa: c[1], pos: c[2], meaning: c[3], example: c[4], level: c[5] }, forcedLevel);
+      }).filter(Boolean);
+    }
+
+    async function handleImportFiles(fileList) {
+      if (!fileList || !fileList.length) return;
+      const sel = document.getElementById('import-level-select');
+      const forcedLevel = sel ? sel.value : 'AUTO';
+      let allParsed = [];
+
+      for (const file of Array.from(fileList)) {
+        try {
+          const content = await file.text();
+          const items = parseTextPayload(content, forcedLevel);
+          allParsed = allParsed.concat(items);
+        } catch (e) {}
+      }
+
+      if (!allParsed.length) {
+        showToast('Không tìm thấy từ vựng hợp lệ trong tệp đã chọn.');
+        return;
+      }
+
+      const { added, skipped } = await addWordsToVault(allParsed);
+      updateScoreboard('sb-vocab-box');
+      updateHeaderControls();
+      renderMain();
+      renderImportModal();
+      showToast(`Đã thêm ${added} từ mới, bỏ qua ${skipped} từ trùng.`);
+    }
+
+    async function handleImportPaste() {
+      const area = document.getElementById('import-paste-area');
+      const sel = document.getElementById('import-level-select');
+      if (!area || !area.value.trim()) {
+        showToast('Vui lòng dán danh sách từ trước khi nạp.');
+        return;
+      }
+      const forcedLevel = sel ? sel.value : 'AUTO';
+      const items = parseTextPayload(area.value, forcedLevel);
+      if (!items.length) {
+        showToast('Danh sách chưa đúng định dạng từ và nghĩa.');
+        return;
+      }
+      const { added, skipped } = await addWordsToVault(items);
+      area.value = '';
+      updateScoreboard('sb-vocab-box');
+      updateHeaderControls();
+      renderMain();
+      renderImportModal();
+      showToast(`Đã thêm ${added} từ mới, bỏ qua ${skipped} từ trùng.`);
+    }
+
+    function exportBackupFile() {
+      try {
+        const payload = {
+          exportedAt: new Date().toISOString(),
+          progress,
+          words: getAllWordsFlat()
+        };
+        const blob = new Blob([JSON.stringify(payload, null, 2)], { type: 'application/json' });
+        const url = URL.createObjectURL(blob);
+        const a = document.createElement('a');
+        a.href = url;
+        a.download = `sao-luu-cefr-5000-${new Date().toISOString().slice(0, 10)}.json`;
+        document.body.appendChild(a);
+        a.click();
+        a.remove();
+        URL.revokeObjectURL(url);
+        showToast('Đã tải bản sao lưu về máy thành công.');
+      } catch (e) {
+        showToast('Không thể tạo tệp sao lưu trên trình duyệt này.');
+      }
+    }
+
+    async function handleRestoreFile(file) {
+      if (!file) return;
+      try {
+        const text = await file.text();
+        const data = JSON.parse(text);
+        if (data.progress) {
+          progress = { ...DEFAULT_PROGRESS, ...data.progress, completed: data.progress.completed || {} };
+          await saveProgress();
+        }
+        let added = 0;
+        if (Array.isArray(data.words)) {
+          const res = await addWordsToVault(data.words);
+          added = res.added;
+        }
+        updateScoreboard();
+        updateHeaderControls();
+        renderMain();
+        renderImportModal();
+        showToast(`Đã khôi phục tiến độ và đồng bộ ${added} từ mới.`);
+      } catch (e) {
+        showToast('Tệp sao lưu không hợp lệ.');
+      }
+    }
+
+    async function resetLearningProgress() {
+      progress = { ...DEFAULT_PROGRESS, activeLevel: progress.activeLevel, completed: {} };
+      await saveProgress();
+      updateScoreboard();
+      updateHeaderControls();
+      renderMain();
+      closeModal();
+      showToast('Đã đặt lại tiến độ học tập.');
+    }
+
+    window.addEventListener('DOMContentLoaded', () => {
+      initAppStorage();
+    });
+  </script>
+</body>
+</html>
+```
